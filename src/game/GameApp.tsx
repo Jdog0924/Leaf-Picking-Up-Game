@@ -111,24 +111,33 @@ export function installInput() {
 function Scene() {
   return (
     <>
-      <color attach="background" args={["#8ec5ea"]} />
-      <fog attach="fog" args={["#c5d8ea", 28, 72]} />
-      <hemisphereLight args={["#ffe6c4", "#3d6b34", 0.72]} />
-      <ambientLight intensity={0.35} />
+      {/* Force visible background so we never get pure transparent/blank */}
+      <color attach="background" args={["#7eb8e0"]} />
+      <fog attach="fog" args={["#b8d4ea", 32, 80]} />
+
+      <hemisphereLight args={["#ffe6c4", "#3d6b34", 0.85]} />
+      <ambientLight intensity={0.45} />
       <directionalLight
         castShadow
-        position={[16, 24, 12]}
-        intensity={1.45}
+        position={[14, 22, 10]}
+        intensity={1.35}
         color="#ffd2a0"
         shadow-mapSize-width={1024}
         shadow-mapSize-height={1024}
-        shadow-camera-far={70}
-        shadow-camera-left={-22}
-        shadow-camera-right={22}
-        shadow-camera-top={22}
-        shadow-camera-bottom={-22}
+        shadow-camera-far={60}
+        shadow-camera-left={-20}
+        shadow-camera-right={20}
+        shadow-camera-top={20}
+        shadow-camera-bottom={-20}
         shadow-bias={-0.0006}
       />
+
+      {/* Always-visible fallback ground so the scene can never be empty */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]} receiveShadow>
+        <planeGeometry args={[100, 100]} />
+        <meshStandardMaterial color="#3d7a35" roughness={1} />
+      </mesh>
+
       <Yard />
       <Actors />
       <Systems />
@@ -143,22 +152,42 @@ export function GameCanvas() {
   }, []);
 
   return (
-    <div className="absolute inset-0" style={{ background: "#8ec5ea" }}>
+    <div
+      className="absolute inset-0"
+      style={{
+        background: "#7eb8e0",
+        width: "100%",
+        height: "100%",
+      }}
+    >
       <Canvas
         shadows
         dpr={[1, 1.5]}
-        camera={{ position: [1.8, 3.9, 8.6], fov: 54, near: 0.1, far: 260 }}
+        camera={{
+          position: [2.5, 5.2, 10],
+          fov: 50,
+          near: 0.1,
+          far: 200,
+        }}
         gl={{
           antialias: true,
-          toneMapping: THREE.ACESFilmicToneMapping,
           alpha: false,
           powerPreference: "high-performance",
+          failIfMajorPerformanceCaveat: false,
         }}
-        onCreated={({ gl }) => {
-          gl.toneMappingExposure = 1.06;
-          gl.setClearColor("#8ec5ea", 1);
+        onCreated={({ gl, camera }) => {
+          gl.setClearColor("#7eb8e0", 1);
+          gl.toneMapping = THREE.ACESFilmicToneMapping;
+          gl.toneMappingExposure = 1.05;
+          // Make sure camera is looking at the yard center
+          camera.lookAt(0, 0.5, 2);
         }}
-        style={{ width: "100%", height: "100%", display: "block" }}
+        style={{
+          width: "100%",
+          height: "100%",
+          display: "block",
+          background: "#7eb8e0",
+        }}
       >
         <Scene />
       </Canvas>
