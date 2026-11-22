@@ -156,33 +156,42 @@ declare global {
   }
 }
 
-const SAVE_KEY = "leafyard-v1";
+const SAVE_KEY = "leafyard-v2";
 
 function samplePoint(i: number): { x: number; z: number } {
-  if (i < 18) {
-    const col = i % 6;
-    const row = Math.floor(i / 6);
-    return {
-      x: -1.7 + col * 0.72 + (i % 3) * 0.04,
-      z: 2.55 - row * 0.78,
-    };
-  }
-  for (let k = 0; k < 24; k++) {
-    const near = Math.random() < 0.38;
-    const x = near ? -7 + Math.random() * 14 : -14.4 + Math.random() * 28.8;
-    const z = near ? -1 + Math.random() * 6.2 : -11.4 + Math.random() * 17.2;
+  // Dense coverage across the whole yard with slight clustering near trees/house
+  for (let k = 0; k < 40; k++) {
+    const nearTree = Math.random() < 0.22;
+    const nearCenter = Math.random() < 0.35;
+    let x: number;
+    let z: number;
+
+    if (nearTree && TREES.length) {
+      const t = TREES[i % TREES.length];
+      const ang = Math.random() * Math.PI * 2;
+      const dist = 1.1 + Math.random() * 3.2;
+      x = t.x + Math.cos(ang) * dist;
+      z = t.z + Math.sin(ang) * dist;
+    } else if (nearCenter) {
+      x = -6 + Math.random() * 12;
+      z = -4 + Math.random() * 9;
+    } else {
+      x = -14.2 + Math.random() * 28.4;
+      z = -11.2 + Math.random() * 18.5;
+    }
+
     if (blockedLeaf(x, z)) continue;
     return { x, z };
   }
-  return { x: -4 + Math.random() * 2, z: -6 };
+  return { x: -3 + Math.random() * 6, z: 1 + Math.random() * 3 };
 }
 
 function blockedLeaf(x: number, z: number) {
-  if (x < BOUNDS.minX + 0.4 || x > BOUNDS.maxX - 0.4 || z < BOUNDS.minZ + 0.4 || z > 7.2) return true;
-  if (Math.hypot(x - DUMP.x, z - DUMP.z) < DUMP.r + 0.55) return true;
-  if (x > SHED.minX - 0.3 && x < SHED.maxX + 0.3 && z > SHED.minZ - 0.3 && z < SHED.maxZ + 0.3) return true;
-  for (const t of TREES) if (Math.hypot(x - t.x, z - t.z) < t.r + 0.7) return true;
-  for (const s of SOLIDS) if (Math.hypot(x - s.x, z - s.z) < s.r + 0.15) return true;
+  if (x < BOUNDS.minX + 0.35 || x > BOUNDS.maxX - 0.35 || z < BOUNDS.minZ + 0.35 || z > 7.4) return true;
+  if (Math.hypot(x - DUMP.x, z - DUMP.z) < DUMP.r + 0.5) return true;
+  if (x > SHED.minX - 0.25 && x < SHED.maxX + 0.25 && z > SHED.minZ - 0.25 && z < SHED.maxZ + 0.25) return true;
+  for (const t of TREES) if (Math.hypot(x - t.x, z - t.z) < t.r + 0.55) return true;
+  for (const s of SOLIDS) if (Math.hypot(x - s.x, z - s.z) < s.r + 0.12) return true;
   return false;
 }
 
@@ -196,7 +205,7 @@ function makeLeaf(i: number, falling: boolean): Leaf {
     phase: Math.random() * Math.PI * 2,
     spin: Math.random() * Math.PI * 2,
     tint: i % LEAF_HEX.length,
-    scale: 0.85 + Math.random() * 0.5,
+    scale: 0.78 + Math.random() * 0.55,
     recolor: false,
   };
 }
@@ -222,9 +231,9 @@ export const sim = {
   vx: 0,
   vz: 0,
   speed: 0,
-  camYaw: 0.15,
-  camPitch: 0.58,
-  camDist: 8,
+  camYaw: 0.12,
+  camPitch: 0.52,
+  camDist: 6.8,
   userLooked: false,
   walk: 0,
   tool: 0,
@@ -320,7 +329,7 @@ let mutedNow = false;
 function save() {
   if (typeof localStorage === "undefined") return;
   const data = {
-    version: 1,
+    version: 2,
     banked: sim.banked,
     lifetime: sim.lifetime,
     tool: sim.tool,
@@ -338,11 +347,11 @@ export function loadSave() {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return;
     const data = JSON.parse(raw) as { version?: number; banked?: number; lifetime?: number; tool?: number };
-    if (data.version !== 1) return;
+    if (data.version !== 2 && data.version !== 1) return;
     sim.banked = Math.max(0, data.banked ?? 0);
     sim.lifetime = Math.max(0, data.lifetime ?? 0);
     sim.tool = Math.max(0, Math.min(TOOLS.length - 1, data.tool ?? 0));
-    sim.pile = Math.min(1, sim.lifetime / 90);
+    sim.pile = Math.min(1, sim.lifetime / 180);
   } catch {
     /* ignore broken saves */
   }
@@ -353,8 +362,9 @@ export function startGame() {
   unlockAudio();
   sim.playing = true;
   sim.upgradesOpen = false;
-  sim.camYaw = 0;
-  sim.camPitch = 0.46;
+  sim.camYaw = 0.08;
+  sim.camPitch = 0.48;
+  sim.camDist = 6.4;
   sim.userLooked = true;
   sim.banner = "";
   sim.bannerT = 0;
@@ -400,13 +410,13 @@ export function resetProgress() {
   sim.banner = "Fresh yard";
   sim.bannerT = 1.6;
   sim.leaves.forEach((leaf, i) => {
-    const p = samplePoint(i + 30);
+    const p = samplePoint(i + 50);
     leaf.x = p.x;
     leaf.z = p.z;
     leaf.drop = 0;
     leaf.alive = true;
     leaf.recolor = true;
-    leaf.tint = (i + 2) % LEAF_HEX.length;
+    leaf.tint = (i + 3) % LEAF_HEX.length;
   });
   if (typeof localStorage !== "undefined") localStorage.removeItem(SAVE_KEY);
   publish(true);
@@ -506,8 +516,8 @@ function gust() {
   let made = 0;
   for (const leaf of sim.leaves) {
     if (leaf.alive) continue;
-    if (made >= 100) break;
-    const p = samplePoint(40 + made);
+    if (made >= 160) break;
+    const p = samplePoint(80 + made);
     leaf.x = p.x;
     leaf.z = p.z;
     leaf.drop = 2.4 + Math.random() * 2.2;
@@ -540,8 +550,8 @@ export function step(dt: number) {
   const control = (sim.playing && !sim.upgradesOpen) || forced != null;
 
   if (!sim.playing && !sim.userLooked && !forced) {
-    sim.camYaw = 0.22 + Math.sin(sim.time * 0.18) * 0.52;
-    sim.camPitch = 0.58;
+    sim.camYaw = 0.18 + Math.sin(sim.time * 0.16) * 0.48;
+    sim.camPitch = 0.55;
   }
 
   let ix = 0;
@@ -581,9 +591,6 @@ export function step(dt: number) {
 
   const tool = TOOLS[sim.tool];
   const sprint = !forced && sim.keys.has("ShiftLeft") ? 1.28 : 1;
-  // Chase cam basis: yaw 0 faces world −Z. +yaw turns the nose left on screen.
-  // forward = (−sin yaw, −cos yaw), right = (cos yaw, −sin yaw)
-  // A strafes −right so W+A increases facing yaw.
   const fX = -Math.sin(sim.camYaw);
   const fZ = -Math.cos(sim.camYaw);
   const rX = Math.cos(sim.camYaw);
@@ -682,7 +689,7 @@ export function step(dt: number) {
     sim.carrying = 0;
     sim.dumpPulse = 0.45;
     sim.shake = 0.12;
-    sim.pile = Math.min(1, sim.pile + gain / 220);
+    sim.pile = Math.min(1, sim.pile + gain / 320);
     sfxDump();
     save();
     if (sim.tool === 0 && sim.banked >= 50) {
@@ -712,9 +719,9 @@ export function step(dt: number) {
 
   if (sim.playing) {
     sim.gustCd -= dt;
-    if (alive < 24 && sim.gustCd <= 0) {
+    if (alive < 80 && sim.gustCd <= 0) {
       gust();
-      sim.gustCd = 10;
+      sim.gustCd = 9;
     }
   }
 
