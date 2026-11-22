@@ -1,8 +1,7 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { loadSave, persistGame, sim, step, toggleUpgrades } from "@/game/sim";
-import { syncWorld } from "@/game/sync";
 
 const GAME_KEYS = new Set([
   "KeyW", "KeyA", "KeyS", "KeyD",
@@ -11,20 +10,17 @@ const GAME_KEYS = new Set([
 ]);
 
 function Systems() {
-  const camera = useThree((s) => s.camera);
+  const { camera } = useThree();
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05);
     step(dt);
-    // Simple camera follow while we diagnose
-    camera.position.x = sim.px + 2.5;
-    camera.position.y = 5.5;
-    camera.position.z = sim.pz + 9;
-    camera.lookAt(sim.px, 0.8, sim.pz);
-  }, 1);
+    camera.position.set(sim.px + 3, 6, sim.pz + 10);
+    camera.lookAt(sim.px, 0.5, sim.pz);
+  });
   return null;
 }
 
-export function installInput() {
+function installInput() {
   const down = (e: KeyboardEvent) => {
     if (GAME_KEYS.has(e.code)) e.preventDefault();
     sim.keys.add(e.code);
@@ -33,73 +29,40 @@ export function installInput() {
   const up = (e: KeyboardEvent) => sim.keys.delete(e.code);
   const blur = () => sim.keys.clear();
 
-  let lookId: number | null = null;
-  let lastX = 0, lastY = 0;
-
-  const pointerDown = (e: PointerEvent) => {
-    if (!sim.playing) return;
-    if ((e.target as HTMLElement)?.closest("[data-ui]")) return;
-    lookId = e.pointerId;
-    lastX = e.clientX;
-    lastY = e.clientY;
-    sim.userLooked = true;
-  };
-  const pointerMove = (e: PointerEvent) => {
-    if (e.pointerId !== lookId) return;
-    const dx = e.clientX - lastX;
-    const dy = e.clientY - lastY;
-    lastX = e.clientX;
-    lastY = e.clientY;
-    sim.camYaw -= dx * 0.005;
-    sim.camPitch = Math.min(1.05, Math.max(0.22, sim.camPitch + dy * 0.003));
-  };
-  const pointerUp = (e: PointerEvent) => {
-    if (e.pointerId === lookId) lookId = null;
-  };
-
   window.addEventListener("keydown", down);
   window.addEventListener("keyup", up);
   window.addEventListener("blur", blur);
-  window.addEventListener("pointerdown", pointerDown);
-  window.addEventListener("pointermove", pointerMove);
-  window.addEventListener("pointerup", pointerUp);
-  window.addEventListener("pointercancel", pointerUp);
 
   return () => {
     window.removeEventListener("keydown", down);
     window.removeEventListener("keyup", up);
     window.removeEventListener("blur", blur);
-    window.removeEventListener("pointerdown", pointerDown);
-    window.removeEventListener("pointermove", pointerMove);
-    window.removeEventListener("pointerup", pointerUp);
-    window.removeEventListener("pointercancel", pointerUp);
   };
 }
 
-/** Absolute minimal scene – if this is still blank, WebGL itself is failing */
 function MinimalScene() {
   return (
     <>
-      <color attach="background" args={["#5ba3d0"]} />
-      <ambientLight intensity={0.8} />
-      <directionalLight position={[10, 20, 10]} intensity={1.2} />
+      <color attach="background" args={["#4a9bc7"]} />
+      <ambientLight intensity={1} />
+      <directionalLight position={[5, 10, 5]} intensity={1.5} />
 
-      {/* Big green ground – MUST be visible */}
+      {/* Ground */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]}>
-        <planeGeometry args={[40, 40]} />
-        <meshStandardMaterial color="#2d8a3e" />
+        <planeGeometry args={[30, 30]} />
+        <meshBasicMaterial color="#2a7a38" />
       </mesh>
 
-      {/* Big red test box in the middle */}
+      {/* Big red box */}
       <mesh position={[0, 1.5, 0]}>
-        <boxGeometry args={[3, 3, 3]} />
-        <meshStandardMaterial color="#d94a2a" />
+        <boxGeometry args={[2.5, 2.5, 2.5]} />
+        <meshBasicMaterial color="#c93a1e" />
       </mesh>
 
-      {/* Player marker so we can see movement */}
-      <mesh position={[sim.px, 0.6, sim.pz]}>
-        <boxGeometry args={[0.8, 1.2, 0.8]} />
-        <meshStandardMaterial color="#f0c14a" />
+      {/* Player */}
+      <mesh position={[0, 0.5, 3]}>
+        <boxGeometry args={[0.7, 1, 0.7]} />
+        <meshBasicMaterial color="#e8b84a" />
       </mesh>
 
       <Systems />
@@ -108,25 +71,92 @@ function MinimalScene() {
 }
 
 export function GameCanvas() {
+  const [webglOk, setWebglOk] = useState<boolean | null>(null);
+  const [errorMsg, setErrorMsg] = useState("");
+
   useEffect(() => {
-    loadSave();
-    // Auto-start so we can immediately test
-    if (!sim.playing) {
-      sim.playing = true;
+    // Detect if WebGL is available at all
+    try {
+      const canvas = document.createElement("canvas");
+      const gl = canvas.getContext("webgl") || canvas.getContext("experimental-webgl");
+      if (!gl) {
+        setWebglOk(false);
+        setErrorMsg("Your browser blocked WebGL or it is not available.");
+      } else {
+        setWebglOk(true);
+      }
+    } catch {
+      setWebglOk(false);
+      setErrorMsg("WebGL check failed.");
     }
+
+    loadSave();
+    sim.playing = true; // auto start for testing
     return installInput();
   }, []);
 
+  if (webglOk === false) {
+    return (
+      <div
+        style={{
+          position: "absolute",
+          inset: 0,
+          background: "#1a1a2e",
+          color: "#fff",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+          padding: 24,
+          textAlign: "center",
+          fontFamily: "system-ui",
+        }}
+      >
+        <h2 style={{ fontSize: 22, marginBottom: 12 }}>3D cannot start</h2>
+        <p style={{ opacity: 0.85, maxWidth: 360 }}>{errorMsg}</p>
+        <p style={{ opacity: 0.6, marginTop: 16, fontSize: 14 }}>
+          Try Chrome or Edge, or make sure hardware acceleration is turned on.
+        </p>
+      </div>
+    );
+  }
+
   return (
-    <div style={{ position: "absolute", inset: 0, background: "#5ba3d0" }}>
+    <div
+      style={{
+        position: "absolute",
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        width: "100%",
+        height: "100%",
+        background: "#4a9bc7",
+      }}
+    >
       <Canvas
         dpr={1}
-        camera={{ position: [0, 8, 14], fov: 50, near: 0.1, far: 100 }}
-        gl={{ antialias: true, alpha: false }}
-        onCreated={({ gl }) => {
-          gl.setClearColor("#5ba3d0", 1);
+        orthographic={false}
+        camera={{ position: [0, 7, 12], fov: 50, near: 0.1, far: 100 }}
+        gl={{
+          antialias: true,
+          alpha: false,
+          powerPreference: "default",
+          failIfMajorPerformanceCaveat: false,
+          preserveDrawingBuffer: true,
         }}
-        style={{ width: "100%", height: "100%", display: "block" }}
+        onCreated={({ gl }) => {
+          gl.setClearColor("#4a9bc7", 1);
+          gl.setSize(window.innerWidth, window.innerHeight);
+        }}
+        style={{
+          position: "absolute",
+          top: 0,
+          left: 0,
+          width: "100%",
+          height: "100%",
+          display: "block",
+        }}
       >
         <MinimalScene />
       </Canvas>
