@@ -111,9 +111,10 @@ export function installInput() {
 function Scene() {
   return (
     <>
+      <color attach="background" args={["#8ec5ea"]} />
       <fog attach="fog" args={["#c5d8ea", 28, 72]} />
       <hemisphereLight args={["#ffe6c4", "#3d6b34", 0.72]} />
-      <ambientLight intensity={0.28} />
+      <ambientLight intensity={0.35} />
       <directionalLight
         castShadow
         position={[16, 24, 12]}
@@ -142,15 +143,22 @@ export function GameCanvas() {
   }, []);
 
   return (
-    <div className="absolute inset-0">
+    <div className="absolute inset-0" style={{ background: "#8ec5ea" }}>
       <Canvas
         shadows
         dpr={[1, 1.5]}
         camera={{ position: [1.8, 3.9, 8.6], fov: 54, near: 0.1, far: 260 }}
-        gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping }}
+        gl={{
+          antialias: true,
+          toneMapping: THREE.ACESFilmicToneMapping,
+          alpha: false,
+          powerPreference: "high-performance",
+        }}
         onCreated={({ gl }) => {
           gl.toneMappingExposure = 1.06;
+          gl.setClearColor("#8ec5ea", 1);
         }}
+        style={{ width: "100%", height: "100%", display: "block" }}
       >
         <Scene />
       </Canvas>
