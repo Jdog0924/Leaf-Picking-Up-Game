@@ -12,32 +12,20 @@ function Home() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    // Wait until the window is fully ready and has size
-    const go = () => setReady(true);
-    if (document.readyState === "complete") {
-      requestAnimationFrame(go);
-    } else {
-      window.addEventListener("load", go, { once: true });
-      // Fallback in case load already fired
-      const t = setTimeout(go, 100);
-      return () => {
-        window.removeEventListener("load", go);
-        clearTimeout(t);
-      };
-    }
+    const id = requestAnimationFrame(() => setReady(true));
+    return () => cancelAnimationFrame(id);
   }, []);
 
   return (
     <main className="game-root">
-      {ready ? (
-        <GameCanvas />
-      ) : (
+      {ready ? <GameCanvas /> : (
         <div
-          className="absolute inset-0 flex items-center justify-center"
-          style={{ background: "#7eb8e0" }}
-        >
-          <p className="text-lg font-extrabold text-white drop-shadow">Loading yard…</p>
-        </div>
+          style={{
+            position: "absolute",
+            inset: 0,
+            background: "#7eb8e0",
+          }}
+        />
       )}
       <Hud />
     </main>
