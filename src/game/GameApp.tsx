@@ -1,25 +1,13 @@
 import { useEffect } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { Actors } from "@/game/Actors";
 import { loadSave, persistGame, sim, step, toggleUpgrades } from "@/game/sim";
 import { syncWorld } from "@/game/sync";
-import { Yard } from "@/game/Yard";
 
 const GAME_KEYS = new Set([
-  "KeyW",
-  "KeyA",
-  "KeyS",
-  "KeyD",
-  "ArrowUp",
-  "ArrowDown",
-  "ArrowLeft",
-  "ArrowRight",
-  "Space",
-  "KeyQ",
-  "KeyE",
-  "ShiftLeft",
-  "ShiftRight",
+  "KeyW", "KeyA", "KeyS", "KeyD",
+  "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
+  "Space", "KeyQ", "KeyE", "ShiftLeft", "ShiftRight",
 ]);
 
 function Systems() {
@@ -27,7 +15,11 @@ function Systems() {
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05);
     step(dt);
-    syncWorld(camera as THREE.PerspectiveCamera, dt);
+    // Simple camera follow while we diagnose
+    camera.position.x = sim.px + 2.5;
+    camera.position.y = 5.5;
+    camera.position.z = sim.pz + 9;
+    camera.lookAt(sim.px, 0.8, sim.pz);
   }, 1);
   return null;
 }
@@ -38,21 +30,15 @@ export function installInput() {
     sim.keys.add(e.code);
     if (e.code === "Escape") toggleUpgrades(false);
   };
-  const up = (e: KeyboardEvent) => {
-    sim.keys.delete(e.code);
-  };
-  const blur = () => {
-    sim.keys.clear();
-  };
+  const up = (e: KeyboardEvent) => sim.keys.delete(e.code);
+  const blur = () => sim.keys.clear();
+
   let lookId: number | null = null;
-  let lastX = 0;
-  let lastY = 0;
+  let lastX = 0, lastY = 0;
+
   const pointerDown = (e: PointerEvent) => {
     if (!sim.playing) return;
-    const target = e.target as HTMLElement | null;
-    if (target?.closest("[data-ui]")) return;
-    if (e.pointerType === "mouse" && e.button !== 0 && e.button !== 2) return;
-    if (e.pointerType !== "mouse" && e.clientX < window.innerWidth * 0.42) return;
+    if ((e.target as HTMLElement)?.closest("[data-ui]")) return;
     lookId = e.pointerId;
     lastX = e.clientX;
     lastY = e.clientY;
@@ -70,18 +56,6 @@ export function installInput() {
   const pointerUp = (e: PointerEvent) => {
     if (e.pointerId === lookId) lookId = null;
   };
-  const wheel = (e: WheelEvent) => {
-    if ((e.target as HTMLElement | null)?.closest("[data-ui]")) return;
-    e.preventDefault();
-    sim.camDist = Math.min(11, Math.max(4.0, sim.camDist + Math.sign(e.deltaY) * 0.32));
-  };
-  const context = (e: Event) => e.preventDefault();
-  const hide = () => {
-    if (document.hidden) {
-      sim.keys.clear();
-      persistGame();
-    }
-  };
 
   window.addEventListener("keydown", down);
   window.addEventListener("keyup", up);
@@ -90,9 +64,6 @@ export function installInput() {
   window.addEventListener("pointermove", pointerMove);
   window.addEventListener("pointerup", pointerUp);
   window.addEventListener("pointercancel", pointerUp);
-  window.addEventListener("wheel", wheel, { passive: false });
-  window.addEventListener("contextmenu", context);
-  document.addEventListener("visibilitychange", hide);
 
   return () => {
     window.removeEventListener("keydown", down);
@@ -102,44 +73,35 @@ export function installInput() {
     window.removeEventListener("pointermove", pointerMove);
     window.removeEventListener("pointerup", pointerUp);
     window.removeEventListener("pointercancel", pointerUp);
-    window.removeEventListener("wheel", wheel);
-    window.removeEventListener("contextmenu", context);
-    document.removeEventListener("visibilitychange", hide);
   };
 }
 
-function Scene() {
+/** Absolute minimal scene – if this is still blank, WebGL itself is failing */
+function MinimalScene() {
   return (
     <>
-      {/* Force visible background so we never get pure transparent/blank */}
-      <color attach="background" args={["#7eb8e0"]} />
-      <fog attach="fog" args={["#b8d4ea", 32, 80]} />
+      <color attach="background" args={["#5ba3d0"]} />
+      <ambientLight intensity={0.8} />
+      <directionalLight position={[10, 20, 10]} intensity={1.2} />
 
-      <hemisphereLight args={["#ffe6c4", "#3d6b34", 0.85]} />
-      <ambientLight intensity={0.45} />
-      <directionalLight
-        castShadow
-        position={[14, 22, 10]}
-        intensity={1.35}
-        color="#ffd2a0"
-        shadow-mapSize-width={1024}
-        shadow-mapSize-height={1024}
-        shadow-camera-far={60}
-        shadow-camera-left={-20}
-        shadow-camera-right={20}
-        shadow-camera-top={20}
-        shadow-camera-bottom={-20}
-        shadow-bias={-0.0006}
-      />
-
-      {/* Always-visible fallback ground so the scene can never be empty */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]} receiveShadow>
-        <planeGeometry args={[100, 100]} />
-        <meshStandardMaterial color="#3d7a35" roughness={1} />
+      {/* Big green ground – MUST be visible */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]}>
+        <planeGeometry args={[40, 40]} />
+        <meshStandardMaterial color="#2d8a3e" />
       </mesh>
 
-      <Yard />
-      <Actors />
+      {/* Big red test box in the middle */}
+      <mesh position={[0, 1.5, 0]}>
+        <boxGeometry args={[3, 3, 3]} />
+        <meshStandardMaterial color="#d94a2a" />
+      </mesh>
+
+      {/* Player marker so we can see movement */}
+      <mesh position={[sim.px, 0.6, sim.pz]}>
+        <boxGeometry args={[0.8, 1.2, 0.8]} />
+        <meshStandardMaterial color="#f0c14a" />
+      </mesh>
+
       <Systems />
     </>
   );
@@ -148,48 +110,25 @@ function Scene() {
 export function GameCanvas() {
   useEffect(() => {
     loadSave();
+    // Auto-start so we can immediately test
+    if (!sim.playing) {
+      sim.playing = true;
+    }
     return installInput();
   }, []);
 
   return (
-    <div
-      className="absolute inset-0"
-      style={{
-        background: "#7eb8e0",
-        width: "100%",
-        height: "100%",
-      }}
-    >
+    <div style={{ position: "absolute", inset: 0, background: "#5ba3d0" }}>
       <Canvas
-        shadows
-        dpr={[1, 1.5]}
-        camera={{
-          position: [2.5, 5.2, 10],
-          fov: 50,
-          near: 0.1,
-          far: 200,
+        dpr={1}
+        camera={{ position: [0, 8, 14], fov: 50, near: 0.1, far: 100 }}
+        gl={{ antialias: true, alpha: false }}
+        onCreated={({ gl }) => {
+          gl.setClearColor("#5ba3d0", 1);
         }}
-        gl={{
-          antialias: true,
-          alpha: false,
-          powerPreference: "high-performance",
-          failIfMajorPerformanceCaveat: false,
-        }}
-        onCreated={({ gl, camera }) => {
-          gl.setClearColor("#7eb8e0", 1);
-          gl.toneMapping = THREE.ACESFilmicToneMapping;
-          gl.toneMappingExposure = 1.05;
-          // Make sure camera is looking at the yard center
-          camera.lookAt(0, 0.5, 2);
-        }}
-        style={{
-          width: "100%",
-          height: "100%",
-          display: "block",
-          background: "#7eb8e0",
-        }}
+        style={{ width: "100%", height: "100%", display: "block" }}
       >
-        <Scene />
+        <MinimalScene />
       </Canvas>
     </div>
   );
