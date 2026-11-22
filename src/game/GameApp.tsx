@@ -73,7 +73,7 @@ export function installInput() {
   const wheel = (e: WheelEvent) => {
     if ((e.target as HTMLElement | null)?.closest("[data-ui]")) return;
     e.preventDefault();
-    sim.camDist = Math.min(12, Math.max(4.4, sim.camDist + Math.sign(e.deltaY) * 0.35));
+    sim.camDist = Math.min(11, Math.max(4.0, sim.camDist + Math.sign(e.deltaY) * 0.32));
   };
   const context = (e: Event) => e.preventDefault();
   const hide = () => {
@@ -111,7 +111,7 @@ export function installInput() {
 function Scene() {
   return (
     <>
-      <fog attach="fog" args={["#c5d8ea", 34, 78]} />
+      <fog attach="fog" args={["#c5d8ea", 28, 72]} />
       <hemisphereLight args={["#ffe6c4", "#3d6b34", 0.72]} />
       <ambientLight intensity={0.28} />
       <directionalLight
@@ -145,8 +145,8 @@ export function GameCanvas() {
     <div className="absolute inset-0">
       <Canvas
         shadows
-        dpr={[1, 1.6]}
-        camera={{ position: [2.2, 4.6, 11.2], fov: 52, near: 0.1, far: 260 }}
+        dpr={[1, 1.5]}
+        camera={{ position: [1.8, 3.9, 8.6], fov: 54, near: 0.1, far: 260 }}
         gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping }}
         onCreated={({ gl }) => {
           gl.toneMappingExposure = 1.06;
