@@ -400,8 +400,8 @@ export function GameCanvas() {
   useEffect(() => {
     loadSave();
     sim.playing = true;
-    sim.camPitch = 0;
-    sim.camDist = 0;
+    sim.camPitch = 0.24;
+    sim.camDist = 4.8;
     sim.camYaw = 0;
     return installInput();
   }, []);
