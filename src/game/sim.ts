@@ -270,7 +270,7 @@ function hintFor() {
   const tool = TOOLS[sim.tool];
   if (sim.carrying >= tool.carry) return "Full — dump in the gold ring";
   if (sim.carrying > 0) return "Carry them to the leaf bucket";
-  if (sim.lifetime === 0 && sim.tool === 0) return "Click near a leaf to pick it up";
+  if (sim.lifetime === 0 && sim.tool === 0) return "Right-click near a leaf to pick it up";
   return tool.blurb;
 }
 
@@ -516,8 +516,8 @@ export function step(dt: number) {
   let iz = 0;
   if (control) {
     // FIXED directions: W = forward, S = back, A = left, D = right
-    if (want("KeyW") || want("ArrowUp")) iz -= 1;   // forward (toward camera look)
-    if (want("KeyS") || want("ArrowDown")) iz += 1; // backward
+    if (want("KeyW") || want("ArrowUp")) iz += 1;   // forward (away from the camera, into the yard)
+    if (want("KeyS") || want("ArrowDown")) iz -= 1; // backward
     if (want("KeyD") || want("ArrowRight")) ix += 1;
     if (want("KeyA") || want("ArrowLeft")) ix -= 1;
     if (want("KeyQ")) sim.camYaw += dt * 1.5;
