@@ -15,26 +15,15 @@ function Systems() {
     const dt = Math.min(delta, 0.05);
     step(dt);
 
-    // Close third-person / almost over-the-shoulder
-    const dist = sim.camDist; // close third-person shoulder camera, ~2.2–4.5
+    // First-person camera: eye position follows the actual player body.
+    const headY = 1.62 + (sim.jumpY || 0);
     const pitch = sim.camPitch;
     const yaw = sim.camYaw;
-
-    const offsetX = Math.sin(yaw) * dist;
-    const offsetZ = Math.cos(yaw) * dist;
-
-    const targetX = sim.px - offsetX;
-    const targetY = 1.4 + Math.sin(pitch) * dist * 0.55 + (sim.jumpY || 0) * 0.35;
-    const targetZ = sim.pz - offsetZ;
-
-    // Snappy follow
-    const t = 1 - Math.exp(-14 * dt);
-    camera.position.x += (targetX - camera.position.x) * t;
-    camera.position.y += (targetY - camera.position.y) * t;
-    camera.position.z += (targetZ - camera.position.z) * t;
-
-    // Look slightly above the character's head
-    camera.lookAt(sim.px, 1.25 + (sim.jumpY || 0) * 0.5, sim.pz);
+    camera.position.set(sim.px, headY, sim.pz);
+    const lookX = Math.sin(yaw) * Math.cos(pitch);
+    const lookY = -Math.sin(pitch);
+    const lookZ = Math.cos(yaw) * Math.cos(pitch);
+    camera.lookAt(sim.px + lookX, headY + lookY, sim.pz + lookZ);
   });
   return null;
 }
@@ -181,6 +170,9 @@ function Player() {
     if (body.current) body.current.position.y = (sim.jumpY || 0) + (moving ? Math.abs(Math.sin(sim.walk)) * 0.04 : 0);
   });
 
+  // First-person mode: keep the moving player simulation, but don't render the
+  // avatar directly around the eye camera (which would obstruct the view).
+  return null;
   return (
     <group position={[sim.px, 0, sim.pz]} rotation={[0, sim.yaw, 0]}>
       <group ref={body}>
@@ -355,8 +347,8 @@ export function GameCanvas() {
   useEffect(() => {
     loadSave();
     sim.playing = true;
-    sim.camPitch = 0.28;
-    sim.camDist = 2.6;
+    sim.camPitch = 0;
+    sim.camDist = 0;
     sim.camYaw = 0;
     return installInput();
   }, []);
@@ -365,7 +357,7 @@ export function GameCanvas() {
     <div style={{ position: "absolute", inset: 0, background: "#7eb8e0" }}>
       <Canvas
         dpr={1}
-        camera={{ position: [0, 2.2, 3.2], fov: 68, near: 0.1, far: 120 }}
+        camera={{ position: [0, 1.62, 0], fov: 78, near: 0.1, far: 120 }}
         gl={{ antialias: true, alpha: false, powerPreference: "default", failIfMajorPerformanceCaveat: false }}
         onCreated={({ gl }) => gl.setClearColor("#7eb8e0", 1)}
         style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: "block" }}
