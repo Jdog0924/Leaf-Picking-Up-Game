@@ -211,7 +211,7 @@ export const sim = {
   vz: 0,
   speed: 0,
   camYaw: 0,
-  camPitch: 0.35,
+  camPitch: 0,
   camDist: 5.0,
   userLooked: false,
   walk: 0,
@@ -270,7 +270,7 @@ function hintFor() {
   const tool = TOOLS[sim.tool];
   if (sim.carrying >= tool.carry) return "Full — dump in the gold ring";
   if (sim.carrying > 0) return "Carry them to the leaf bucket";
-  if (sim.lifetime === 0 && sim.tool === 0) return "Click near a leaf to pick it up";
+  if (sim.lifetime === 0 && sim.tool === 0) return "Right-click near a leaf to pick it up";
   return tool.blurb;
 }
 
@@ -336,7 +336,7 @@ export function startGame() {
   sim.playing = true;
   sim.upgradesOpen = false;
   sim.camYaw = 0;
-  sim.camPitch = 0.35;
+  sim.camPitch = 0;
   sim.camDist = 5.0;
   sim.userLooked = true;
   sim.banner = "";
@@ -516,10 +516,10 @@ export function step(dt: number) {
   let iz = 0;
   if (control) {
     // FIXED directions: W = forward, S = back, A = left, D = right
-    if (want("KeyW") || want("ArrowUp")) iz -= 1;   // forward (toward camera look)
-    if (want("KeyS") || want("ArrowDown")) iz += 1; // backward
-    if (want("KeyD") || want("ArrowRight")) ix += 1;
-    if (want("KeyA") || want("ArrowLeft")) ix -= 1;
+    if (want("KeyW") || want("ArrowUp")) iz += 1;   // forward (away from the camera, into the yard)
+    if (want("KeyS") || want("ArrowDown")) iz -= 1; // backward
+    if (want("KeyD") || want("ArrowRight")) ix -= 1;
+    if (want("KeyA") || want("ArrowLeft")) ix += 1;
     if (want("KeyQ")) sim.camYaw += dt * 1.5;
     if (want("KeyE")) sim.camYaw -= dt * 1.5;
     if (!forced) {
@@ -530,7 +530,7 @@ export function step(dt: number) {
       iz += pad.iz;
       if (Math.abs(pad.lookX) > 0) sim.camYaw -= pad.lookX * dt * 1.7;
       if (Math.abs(pad.lookY) > 0) {
-        sim.camPitch = Math.min(0.95, Math.max(0.12, sim.camPitch + pad.lookY * dt * 0.9));
+        sim.camPitch = Math.min(1.1, Math.max(-1.1, sim.camPitch + pad.lookY * dt * 0.9));
       }
       if (pad.scoop) sim.scoop = Math.max(sim.scoop, 0.2);
     }
