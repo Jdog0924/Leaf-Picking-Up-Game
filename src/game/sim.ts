@@ -518,8 +518,8 @@ export function step(dt: number) {
     // FIXED directions: W = forward, S = back, A = left, D = right
     if (want("KeyW") || want("ArrowUp")) iz += 1;   // forward (away from the camera, into the yard)
     if (want("KeyS") || want("ArrowDown")) iz -= 1; // backward
-    if (want("KeyD") || want("ArrowRight")) ix += 1;
-    if (want("KeyA") || want("ArrowLeft")) ix -= 1;
+    if (want("KeyD") || want("ArrowRight")) ix -= 1;
+    if (want("KeyA") || want("ArrowLeft")) ix += 1;
     if (want("KeyQ")) sim.camYaw += dt * 1.5;
     if (want("KeyE")) sim.camYaw -= dt * 1.5;
     if (!forced) {
