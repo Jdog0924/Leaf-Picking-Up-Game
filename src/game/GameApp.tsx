@@ -161,8 +161,14 @@ function Player() {
   const leftArm = useRef<THREE.Group>(null);
   const rightArm = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
+  const player = useRef<THREE.Group>(null);
 
   useFrame(() => {
+    // Sim state is mutable, so explicitly sync the avatar transform each frame.
+    if (player.current) {
+      player.current.position.set(sim.px, sim.jumpY || 0, sim.pz);
+      player.current.rotation.y = sim.yaw;
+    }
     const moving = sim.speed > 0.35;
     const swing = moving ? Math.sin(sim.walk) * 0.62 : 0;
     if (leftLeg.current) leftLeg.current.rotation.x = swing;
@@ -174,7 +180,7 @@ function Player() {
 
   // Simple friendly block-person: pale skin, blue eyes, tidy suit and blue tie.
   return (
-    <group position={[sim.px, 0, sim.pz]} rotation={[0, sim.yaw, 0]}>
+    <group ref={player}>
       <group ref={body}>
         {/* Suit jacket and white shirt */}
         <mesh position={[0, 0.78, 0]} castShadow>
