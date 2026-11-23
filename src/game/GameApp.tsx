@@ -9,11 +9,16 @@ const GAME_KEYS = new Set([
   "Space", "KeyQ", "KeyE", "ShiftLeft", "ShiftRight",
 ]);
 
-function Systems() {
+function Systems({ playerRef }: { playerRef: React.RefObject<THREE.Group | null> }) {
   const { camera } = useThree();
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05);
     step(dt);
+    // Apply the authoritative simulation position directly from the camera-follow system.
+    if (playerRef.current) {
+      playerRef.current.position.set(sim.px, sim.jumpY || 0, sim.pz);
+      playerRef.current.rotation.y = sim.yaw;
+    }
 
     // Fortnite-style third-person follow/orbit camera.
     const pitch = sim.camPitch;
@@ -155,20 +160,13 @@ function LeafField() {
   );
 }
 
-function Player() {
+function Player({ rootRef }: { rootRef: React.RefObject<THREE.Group | null> }) {
   const leftLeg = useRef<THREE.Group>(null);
   const rightLeg = useRef<THREE.Group>(null);
   const leftArm = useRef<THREE.Group>(null);
   const rightArm = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
-  const player = useRef<THREE.Group>(null);
-
   useFrame(() => {
-    // Sim state is mutable, so explicitly sync the avatar transform each frame.
-    if (player.current) {
-      player.current.position.set(sim.px, sim.jumpY || 0, sim.pz);
-      player.current.rotation.y = sim.yaw;
-    }
     const moving = sim.speed > 0.35;
     const swing = moving ? Math.sin(sim.walk) * 0.62 : 0;
     if (leftLeg.current) leftLeg.current.rotation.x = swing;
@@ -180,7 +178,7 @@ function Player() {
 
   // Simple friendly block-person: pale skin, blue eyes, tidy suit and blue tie.
   return (
-    <group ref={player}>
+    <group ref={rootRef}>
       <group ref={body}>
         {/* Suit jacket and white shirt */}
         <mesh position={[0, 0.78, 0]} castShadow>
@@ -285,6 +283,7 @@ function Player() {
   );
 }
 function Scene() {
+  const playerRef = useRef<THREE.Group>(null);
   return (
     <>
       <color attach="background" args={["#7eb8e0"]} />
@@ -395,9 +394,9 @@ function Scene() {
         </mesh>
       </group>
 
-      <Player />
+      <Player rootRef={playerRef} />
 
-      <Systems />
+      <Systems playerRef={playerRef} />
     </>
   );
 }
