@@ -211,7 +211,7 @@ export const sim = {
   vz: 0,
   speed: 0,
   camYaw: 0,
-  camPitch: 0.35,
+  camPitch: 0,
   camDist: 5.0,
   userLooked: false,
   walk: 0,
@@ -336,7 +336,7 @@ export function startGame() {
   sim.playing = true;
   sim.upgradesOpen = false;
   sim.camYaw = 0;
-  sim.camPitch = 0.35;
+  sim.camPitch = 0;
   sim.camDist = 5.0;
   sim.userLooked = true;
   sim.banner = "";
@@ -530,7 +530,7 @@ export function step(dt: number) {
       iz += pad.iz;
       if (Math.abs(pad.lookX) > 0) sim.camYaw -= pad.lookX * dt * 1.7;
       if (Math.abs(pad.lookY) > 0) {
-        sim.camPitch = Math.min(0.95, Math.max(0.12, sim.camPitch + pad.lookY * dt * 0.9));
+        sim.camPitch = Math.min(1.1, Math.max(-1.1, sim.camPitch + pad.lookY * dt * 0.9));
       }
       if (pad.scoop) sim.scoop = Math.max(sim.scoop, 0.2);
     }
