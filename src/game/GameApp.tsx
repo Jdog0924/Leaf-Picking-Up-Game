@@ -15,15 +15,17 @@ function Systems() {
     const dt = Math.min(delta, 0.05);
     step(dt);
 
-    // First-person camera: eye position follows the actual player body.
-    const headY = 1.62 + (sim.jumpY || 0);
+    // Fortnite-style third-person follow/orbit camera.
     const pitch = sim.camPitch;
     const yaw = sim.camYaw;
-    camera.position.set(sim.px, headY, sim.pz);
-    const lookX = Math.sin(yaw) * Math.cos(pitch);
-    const lookY = -Math.sin(pitch);
-    const lookZ = Math.cos(yaw) * Math.cos(pitch);
-    camera.lookAt(sim.px + lookX, headY + lookY, sim.pz + lookZ);
+    const dist = sim.camDist || 4.8;
+    const targetY = 1.15 + (sim.jumpY || 0);
+    camera.position.set(
+      sim.px - Math.sin(yaw) * Math.cos(pitch) * dist,
+      targetY + Math.sin(pitch) * dist + 0.45,
+      sim.pz - Math.cos(yaw) * Math.cos(pitch) * dist
+    );
+    camera.lookAt(sim.px, targetY, sim.pz);
   });
   return null;
 }
@@ -66,7 +68,7 @@ function installInput() {
     lastX = e.clientX;
     lastY = e.clientY;
     sim.camYaw -= dx * 0.005;
-    sim.camPitch = Math.min(0.9, Math.max(0.08, sim.camPitch + dy * 0.0038));
+    sim.camPitch = Math.min(0.62, Math.max(-0.12, sim.camPitch + dy * 0.0038));
   };
 
   const pointerUp = (e: PointerEvent) => {
@@ -76,7 +78,7 @@ function installInput() {
   const wheel = (e: WheelEvent) => {
     if ((e.target as HTMLElement)?.closest("[data-ui]")) return;
     e.preventDefault();
-    sim.camDist = Math.min(6.5, Math.max(3.2, sim.camDist + Math.sign(e.deltaY) * 0.3));
+    sim.camDist = Math.min(7.5, Math.max(3.0, sim.camDist + Math.sign(e.deltaY) * 0.3));
   };
 
   const contextMenu = (e: Event) => e.preventDefault(); // stop browser menu on right-click
@@ -170,61 +172,112 @@ function Player() {
     if (body.current) body.current.position.y = (sim.jumpY || 0) + (moving ? Math.abs(Math.sin(sim.walk)) * 0.04 : 0);
   });
 
-  // First-person mode: keep the moving player simulation, but don't render the
-  // avatar directly around the eye camera (which would obstruct the view).
-  return null;
+  // Simple friendly block-person: pale skin, blue eyes, tidy suit and blue tie.
   return (
     <group position={[sim.px, 0, sim.pz]} rotation={[0, sim.yaw, 0]}>
       <group ref={body}>
+        {/* Suit jacket and white shirt */}
         <mesh position={[0, 0.78, 0]} castShadow>
-          <boxGeometry args={[0.5, 0.68, 0.32]} />
-          <meshStandardMaterial color="#d15a2c" roughness={0.85} />
+          <boxGeometry args={[0.52, 0.68, 0.34]} />
+          <meshStandardMaterial color="#243c5c" roughness={0.85} />
         </mesh>
-        <mesh position={[0, 1.28, 0]} castShadow>
-          <boxGeometry args={[0.38, 0.38, 0.38]} />
-          <meshStandardMaterial color="#e4b48f" roughness={0.9} />
+        <mesh position={[0, 0.79, 0.181]} castShadow>
+          <boxGeometry args={[0.2, 0.58, 0.025]} />
+          <meshStandardMaterial color="#f7f5ee" roughness={0.9} />
         </mesh>
-        <mesh position={[0, 1.49, -0.03]} castShadow>
-          <boxGeometry args={[0.42, 0.16, 0.4]} />
-          <meshStandardMaterial color="#2a1a12" />
+        {/* Small blue tie */}
+        <mesh position={[0, 0.87, 0.204]} castShadow>
+          <boxGeometry args={[0.075, 0.14, 0.035]} />
+          <meshStandardMaterial color="#2879d6" roughness={0.75} />
         </mesh>
-        <group ref={leftLeg} position={[-0.13, 0.48, 0]}>
+        <mesh position={[0, 0.66, 0.205]} castShadow>
+          <boxGeometry args={[0.11, 0.23, 0.04]} />
+          <meshStandardMaterial color="#2879d6" roughness={0.75} />
+        </mesh>
+        {/* Block head, light skin tone */}
+        <mesh position={[0, 1.3, 0]} castShadow>
+          <boxGeometry args={[0.42, 0.42, 0.4]} />
+          <meshStandardMaterial color="#f0c9a6" roughness={0.9} />
+        </mesh>
+        {/* Brown hair cap */}
+        <mesh position={[0, 1.51, -0.025]} castShadow>
+          <boxGeometry args={[0.45, 0.13, 0.43]} />
+          <meshStandardMaterial color="#4b3021" roughness={0.95} />
+        </mesh>
+        <mesh position={[0, 1.43, -0.19]} castShadow>
+          <boxGeometry args={[0.44, 0.12, 0.08]} />
+          <meshStandardMaterial color="#4b3021" roughness={0.95} />
+        </mesh>
+        {/* Friendly blue eyes, looking forward */}
+        {[-0.095, 0.095].map((x, i) => (
+          <group key={i} position={[x, 1.33, 0.207]}>
+            <mesh>
+              <sphereGeometry args={[0.044, 10, 8]} />
+              <meshStandardMaterial color="#ffffff" roughness={0.5} />
+            </mesh>
+            <mesh position={[0, 0, 0.027]}>
+              <sphereGeometry args={[0.026, 10, 8]} />
+              <meshStandardMaterial color="#4b91e8" roughness={0.4} />
+            </mesh>
+            <mesh position={[0, 0, 0.044]}>
+              <sphereGeometry args={[0.012, 8, 6]} />
+              <meshStandardMaterial color="#172334" roughness={0.4} />
+            </mesh>
+          </group>
+        ))}
+        {/* Small warm, non-creepy smile: three dots forming a gentle curve */}
+        {[-0.045, 0, 0.045].map((x, i) => (
+          <mesh key={i} position={[x, 1.235 + (i === 1 ? 0.008 : 0), 0.207]}>
+            <sphereGeometry args={[0.012, 8, 6]} />
+            <meshStandardMaterial color="#8a4d42" roughness={0.8} />
+          </mesh>
+        ))}
+        {/* Pants and simple shoes */}
+        <group ref={leftLeg} position={[-0.14, 0.48, 0]}>
           <mesh position={[0, -0.23, 0]} castShadow>
-            <boxGeometry args={[0.16, 0.46, 0.17]} />
-            <meshStandardMaterial color="#2c4c72" />
+            <boxGeometry args={[0.17, 0.46, 0.18]} />
+            <meshStandardMaterial color="#263b55" roughness={0.9} />
           </mesh>
-          <mesh position={[0, -0.47, 0.04]} castShadow>
-            <boxGeometry args={[0.18, 0.12, 0.26]} />
-            <meshStandardMaterial color="#3a2616" />
+          <mesh position={[0, -0.47, 0.045]} castShadow>
+            <boxGeometry args={[0.19, 0.12, 0.27]} />
+            <meshStandardMaterial color="#24272c" roughness={0.85} />
           </mesh>
         </group>
-        <group ref={rightLeg} position={[0.13, 0.48, 0]}>
+        <group ref={rightLeg} position={[0.14, 0.48, 0]}>
           <mesh position={[0, -0.23, 0]} castShadow>
-            <boxGeometry args={[0.16, 0.46, 0.17]} />
-            <meshStandardMaterial color="#2c4c72" />
+            <boxGeometry args={[0.17, 0.46, 0.18]} />
+            <meshStandardMaterial color="#263b55" roughness={0.9} />
           </mesh>
-          <mesh position={[0, -0.47, 0.04]} castShadow>
-            <boxGeometry args={[0.18, 0.12, 0.26]} />
-            <meshStandardMaterial color="#3a2616" />
-          </mesh>
-        </group>
-        <group ref={leftArm} position={[-0.34, 1.0, 0]}>
-          <mesh position={[0, -0.22, 0]} castShadow>
-            <boxGeometry args={[0.14, 0.42, 0.14]} />
-            <meshStandardMaterial color="#d15a2c" />
+          <mesh position={[0, -0.47, 0.045]} castShadow>
+            <boxGeometry args={[0.19, 0.12, 0.27]} />
+            <meshStandardMaterial color="#24272c" roughness={0.85} />
           </mesh>
         </group>
-        <group ref={rightArm} position={[0.34, 1.0, 0]}>
+        {/* Suit sleeves with skin-tone hands */}
+        <group ref={leftArm} position={[-0.35, 1.0, 0]}>
           <mesh position={[0, -0.22, 0]} castShadow>
-            <boxGeometry args={[0.14, 0.42, 0.14]} />
-            <meshStandardMaterial color="#d15a2c" />
+            <boxGeometry args={[0.15, 0.42, 0.15]} />
+            <meshStandardMaterial color="#243c5c" roughness={0.85} />
+          </mesh>
+          <mesh position={[0, -0.45, 0.015]} castShadow>
+            <boxGeometry args={[0.13, 0.12, 0.14]} />
+            <meshStandardMaterial color="#f0c9a6" roughness={0.9} />
+          </mesh>
+        </group>
+        <group ref={rightArm} position={[0.35, 1.0, 0]}>
+          <mesh position={[0, -0.22, 0]} castShadow>
+            <boxGeometry args={[0.15, 0.42, 0.15]} />
+            <meshStandardMaterial color="#243c5c" roughness={0.85} />
+          </mesh>
+          <mesh position={[0, -0.45, 0.015]} castShadow>
+            <boxGeometry args={[0.13, 0.12, 0.14]} />
+            <meshStandardMaterial color="#f0c9a6" roughness={0.9} />
           </mesh>
         </group>
       </group>
     </group>
   );
 }
-
 function Scene() {
   return (
     <>
@@ -357,7 +410,7 @@ export function GameCanvas() {
     <div style={{ position: "absolute", inset: 0, background: "#7eb8e0" }}>
       <Canvas
         dpr={1}
-        camera={{ position: [0, 1.62, 0], fov: 78, near: 0.1, far: 120 }}
+        camera={{ position: [0, 2.4, -4.8], fov: 70, near: 0.1, far: 120 }}
         gl={{ antialias: true, alpha: false, powerPreference: "default", failIfMajorPerformanceCaveat: false }}
         onCreated={({ gl }) => gl.setClearColor("#7eb8e0", 1)}
         style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: "block" }}
