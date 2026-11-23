@@ -16,7 +16,7 @@ function Systems() {
     step(dt);
 
     // Close third-person / almost over-the-shoulder
-    const dist = sim.camDist; // ~3.5–5.5
+    const dist = sim.camDist; // close third-person shoulder camera, ~2.2–4.5
     const pitch = sim.camPitch;
     const yaw = sim.camYaw;
 
@@ -356,7 +356,7 @@ export function GameCanvas() {
     loadSave();
     sim.playing = true;
     sim.camPitch = 0.28;
-    sim.camDist = 4.2;
+    sim.camDist = 2.6;
     sim.camYaw = 0;
     return installInput();
   }, []);
@@ -365,7 +365,7 @@ export function GameCanvas() {
     <div style={{ position: "absolute", inset: 0, background: "#7eb8e0" }}>
       <Canvas
         dpr={1}
-        camera={{ position: [0, 2.8, 4.5], fov: 60, near: 0.1, far: 120 }}
+        camera={{ position: [0, 2.2, 3.2], fov: 68, near: 0.1, far: 120 }}
         gl={{ antialias: true, alpha: false, powerPreference: "default", failIfMajorPerformanceCaveat: false }}
         onCreated={({ gl }) => gl.setClearColor("#7eb8e0", 1)}
         style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: "block" }}
