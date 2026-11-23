@@ -15,23 +15,26 @@ function Systems() {
     const dt = Math.min(delta, 0.05);
     step(dt);
 
-    // Fortnite-style camera behind the character
-    const dist = sim.camDist;
+    // Close third-person / almost over-the-shoulder
+    const dist = sim.camDist; // ~3.5–5.5
     const pitch = sim.camPitch;
     const yaw = sim.camYaw;
 
-    const backX = Math.sin(yaw) * dist;
-    const backZ = Math.cos(yaw) * dist;
+    const offsetX = Math.sin(yaw) * dist;
+    const offsetZ = Math.cos(yaw) * dist;
 
-    const targetX = sim.px - backX;
-    const targetY = 1.55 + Math.sin(pitch) * dist * 0.65 + (sim.jumpY || 0) * 0.3;
-    const targetZ = sim.pz - backZ;
+    const targetX = sim.px - offsetX;
+    const targetY = 1.4 + Math.sin(pitch) * dist * 0.55 + (sim.jumpY || 0) * 0.35;
+    const targetZ = sim.pz - offsetZ;
 
-    camera.position.x += (targetX - camera.position.x) * (1 - Math.exp(-12 * dt));
-    camera.position.y += (targetY - camera.position.y) * (1 - Math.exp(-12 * dt));
-    camera.position.z += (targetZ - camera.position.z) * (1 - Math.exp(-12 * dt));
+    // Snappy follow
+    const t = 1 - Math.exp(-14 * dt);
+    camera.position.x += (targetX - camera.position.x) * t;
+    camera.position.y += (targetY - camera.position.y) * t;
+    camera.position.z += (targetZ - camera.position.z) * t;
 
-    camera.lookAt(sim.px, 1.1 + (sim.jumpY || 0) * 0.4, sim.pz);
+    // Look slightly above the character's head
+    camera.lookAt(sim.px, 1.25 + (sim.jumpY || 0) * 0.5, sim.pz);
   });
   return null;
 }
@@ -48,21 +51,22 @@ function installInput() {
   let lookId: number | null = null;
   let lastX = 0;
   let lastY = 0;
-  let moved = false;
 
   const pointerDown = (e: PointerEvent) => {
     if (!sim.playing) return;
     if ((e.target as HTMLElement)?.closest("[data-ui]")) return;
 
-    // Left click = pick up leaves
-    if (e.button === 0) {
+    // Right click = pick up leaves
+    if (e.button === 2) {
+      e.preventDefault();
       queueScoop();
+      return;
     }
 
+    // Left click / drag = look around
     lookId = e.pointerId;
     lastX = e.clientX;
     lastY = e.clientY;
-    moved = false;
     sim.userLooked = true;
   };
 
@@ -70,11 +74,10 @@ function installInput() {
     if (e.pointerId !== lookId) return;
     const dx = e.clientX - lastX;
     const dy = e.clientY - lastY;
-    if (Math.abs(dx) > 2 || Math.abs(dy) > 2) moved = true;
     lastX = e.clientX;
     lastY = e.clientY;
-    sim.camYaw -= dx * 0.0055;
-    sim.camPitch = Math.min(0.95, Math.max(0.12, sim.camPitch + dy * 0.004));
+    sim.camYaw -= dx * 0.005;
+    sim.camPitch = Math.min(0.9, Math.max(0.08, sim.camPitch + dy * 0.0038));
   };
 
   const pointerUp = (e: PointerEvent) => {
@@ -84,8 +87,10 @@ function installInput() {
   const wheel = (e: WheelEvent) => {
     if ((e.target as HTMLElement)?.closest("[data-ui]")) return;
     e.preventDefault();
-    sim.camDist = Math.min(8.5, Math.max(3.6, sim.camDist + Math.sign(e.deltaY) * 0.35));
+    sim.camDist = Math.min(6.5, Math.max(3.2, sim.camDist + Math.sign(e.deltaY) * 0.3));
   };
+
+  const contextMenu = (e: Event) => e.preventDefault(); // stop browser menu on right-click
 
   window.addEventListener("keydown", down);
   window.addEventListener("keyup", up);
@@ -95,6 +100,7 @@ function installInput() {
   window.addEventListener("pointerup", pointerUp);
   window.addEventListener("pointercancel", pointerUp);
   window.addEventListener("wheel", wheel, { passive: false });
+  window.addEventListener("contextmenu", contextMenu);
 
   return () => {
     window.removeEventListener("keydown", down);
@@ -105,6 +111,7 @@ function installInput() {
     window.removeEventListener("pointerup", pointerUp);
     window.removeEventListener("pointercancel", pointerUp);
     window.removeEventListener("wheel", wheel);
+    window.removeEventListener("contextmenu", contextMenu);
   };
 }
 
@@ -123,10 +130,6 @@ function Tree({ x, z, color = "#d85a24", scale = 1 }: { x: number; z: number; co
         <sphereGeometry args={[0.8, 6, 5]} />
         <meshBasicMaterial color="#e07a2f" />
       </mesh>
-      <mesh position={[-0.4, 2.3, -0.2]}>
-        <sphereGeometry args={[0.6, 6, 5]} />
-        <meshBasicMaterial color="#c4491d" />
-      </mesh>
     </group>
   );
 }
@@ -135,15 +138,14 @@ function LeafField() {
   const leaves = useMemo(() => {
     const arr: { x: number; z: number; color: string; s: number; r: number }[] = [];
     const colors = ["#e07a2f", "#c4491d", "#f0c14a", "#a33b22", "#d98a3a", "#e8b15a"];
-    for (let i = 0; i < 320; i++) {
+    for (let i = 0; i < 300; i++) {
       const x = -13.5 + Math.random() * 27;
       const z = -10.5 + Math.random() * 17;
       if (z > 7.8) continue;
       arr.push({
-        x,
-        z,
+        x, z,
         color: colors[i % colors.length],
-        s: 0.16 + Math.random() * 0.24,
+        s: 0.16 + Math.random() * 0.22,
         r: Math.random() * Math.PI,
       });
     }
@@ -185,6 +187,7 @@ function Scene() {
 
       <LeafField />
 
+      {/* House */}
       <group position={[0, 0, 11.5]}>
         <mesh position={[0, 1.55, 0]}>
           <boxGeometry args={[13, 3.1, 5.2]} />
@@ -202,11 +205,7 @@ function Scene() {
           <boxGeometry args={[1.3, 2.2, 0.12]} />
           <meshBasicMaterial color="#6b2e22" />
         </mesh>
-        {[
-          [-5.2, 1.7],
-          [1.5, 1.7],
-          [4.5, 1.7],
-        ].map(([x, y], i) => (
+        {[[-5.2, 1.7], [1.5, 1.7], [4.5, 1.7]].map(([x, y], i) => (
           <mesh key={i} position={[x, y, -2.65]}>
             <boxGeometry args={[1.4, 1.2, 0.1]} />
             <meshBasicMaterial color="#ffe3a8" />
@@ -223,10 +222,6 @@ function Scene() {
           <boxGeometry args={[3.8, 0.3, 3.9]} />
           <meshBasicMaterial color="#6e4a32" />
         </mesh>
-        <mesh position={[0, 1.0, 1.8]}>
-          <boxGeometry args={[1.1, 1.7, 0.1]} />
-          <meshBasicMaterial color="#6b3a22" />
-        </mesh>
       </group>
 
       <Tree x={-8.5} z={-3.5} color="#d85a24" />
@@ -234,7 +229,6 @@ function Scene() {
       <Tree x={-2.5} z={-9.2} color="#c43b2a" scale={0.9} />
       <Tree x={11.5} z={-8} color="#e0b04a" scale={0.85} />
       <Tree x={-12.5} z={2.5} color="#b8431c" />
-      <Tree x={4.5} z={-10.5} color="#d96b28" scale={0.8} />
 
       {Array.from({ length: 16 }, (_, i) => -15 + i * 2).map((x) => (
         <mesh key={`fn-${x}`} position={[x, 0.5, -12.5]}>
@@ -248,19 +242,8 @@ function Scene() {
           <meshBasicMaterial color="#8d5a34" />
         </mesh>
       ))}
-      {Array.from({ length: 11 }, (_, i) => -12 + i * 2).map((z) => (
-        <mesh key={`fe-${z}`} position={[15.5, 0.5, z]}>
-          <boxGeometry args={[0.14, 1.0, 0.14]} />
-          <meshBasicMaterial color="#8d5a34" />
-        </mesh>
-      ))}
-      {Array.from({ length: 11 }, (_, i) => -12 + i * 2).map((z) => (
-        <mesh key={`fw-${z}`} position={[-15.5, 0.5, z]}>
-          <boxGeometry args={[0.14, 1.0, 0.14]} />
-          <meshBasicMaterial color="#8d5a34" />
-        </mesh>
-      ))}
 
+      {/* Bucket + gold ring */}
       <group position={[3.2, 0, 2.8]}>
         <mesh position={[0, 0.4, 0]}>
           <cylinderGeometry args={[0.48, 0.4, 0.75, 12]} />
@@ -270,12 +253,9 @@ function Scene() {
           <ringGeometry args={[1.05, 1.3, 32]} />
           <meshBasicMaterial color="#e7b34a" side={THREE.DoubleSide} />
         </mesh>
-        <mesh position={[0, 0.75, 0]}>
-          <cylinderGeometry args={[0.5, 0.5, 0.08, 12]} />
-          <meshBasicMaterial color="#e4e8ee" />
-        </mesh>
       </group>
 
+      {/* Scarecrow */}
       <group position={[-9.8, 0, 3.2]}>
         <mesh position={[0, 0.95, 0]}>
           <cylinderGeometry args={[0.07, 0.09, 1.9, 6]} />
@@ -293,59 +273,32 @@ function Scene() {
           <sphereGeometry args={[0.28, 8, 6]} />
           <meshBasicMaterial color="#e07a2f" />
         </mesh>
-        <mesh position={[0, 2.15, 0]}>
-          <cylinderGeometry args={[0.32, 0.34, 0.08, 8]} />
-          <meshBasicMaterial color="#3a2616" />
-        </mesh>
       </group>
 
-      <group position={[8.2, 0, 3.6]} rotation={[0, -0.55, 0]}>
-        <mesh position={[0, 0.42, 0]}>
-          <boxGeometry args={[0.95, 0.28, 0.55]} />
-          <meshBasicMaterial color="#6b3a22" />
-        </mesh>
-        <mesh position={[0.42, 0.22, 0]} rotation={[0, 0, Math.PI / 2]}>
-          <cylinderGeometry args={[0.2, 0.2, 0.1, 10]} />
-          <meshBasicMaterial color="#2a1a12" />
-        </mesh>
-      </group>
-
-      <mesh position={[-11.2, 0.22, -5.8]}>
-        <sphereGeometry args={[0.3, 8, 6]} />
-        <meshBasicMaterial color="#e07a2f" />
-      </mesh>
-      <mesh position={[-10.7, 0.16, -5.5]}>
-        <sphereGeometry args={[0.22, 8, 6]} />
-        <meshBasicMaterial color="#e07a2f" />
-      </mesh>
-
-      {/* Player character – follows sim position + yaw + jump */}
-      <group
-        position={[sim.px, sim.jumpY || 0, sim.pz]}
-        rotation={[0, sim.yaw + Math.PI, 0]}
-      >
+      {/* Player */}
+      <group position={[sim.px, sim.jumpY || 0, sim.pz]} rotation={[0, sim.yaw, 0]}>
         <mesh position={[0, 0.7, 0]}>
-          <boxGeometry args={[0.5, 0.75, 0.32]} />
+          <boxGeometry args={[0.48, 0.72, 0.3]} />
           <meshBasicMaterial color="#d15a2c" />
         </mesh>
-        <mesh position={[0, 1.25, 0]}>
-          <boxGeometry args={[0.38, 0.38, 0.38]} />
+        <mesh position={[0, 1.22, 0]}>
+          <boxGeometry args={[0.36, 0.36, 0.36]} />
           <meshBasicMaterial color="#e4b48f" />
         </mesh>
-        <mesh position={[-0.13, 0.22, 0]}>
-          <boxGeometry args={[0.16, 0.44, 0.18]} />
+        <mesh position={[-0.12, 0.22, 0]}>
+          <boxGeometry args={[0.15, 0.42, 0.16]} />
           <meshBasicMaterial color="#2c4c72" />
         </mesh>
-        <mesh position={[0.13, 0.22, 0]}>
-          <boxGeometry args={[0.16, 0.44, 0.18]} />
+        <mesh position={[0.12, 0.22, 0]}>
+          <boxGeometry args={[0.15, 0.42, 0.16]} />
           <meshBasicMaterial color="#2c4c72" />
         </mesh>
-        <mesh position={[-0.35, 0.75, 0]}>
-          <boxGeometry args={[0.14, 0.5, 0.14]} />
+        <mesh position={[-0.32, 0.72, 0]}>
+          <boxGeometry args={[0.13, 0.48, 0.13]} />
           <meshBasicMaterial color="#d15a2c" />
         </mesh>
-        <mesh position={[0.35, 0.75, 0]}>
-          <boxGeometry args={[0.14, 0.5, 0.14]} />
+        <mesh position={[0.32, 0.72, 0]}>
+          <boxGeometry args={[0.13, 0.48, 0.13]} />
           <meshBasicMaterial color="#d15a2c" />
         </mesh>
       </group>
@@ -359,45 +312,20 @@ export function GameCanvas() {
   useEffect(() => {
     loadSave();
     sim.playing = true;
-    sim.camPitch = 0.35;
-    sim.camDist = 5.0;
+    sim.camPitch = 0.28;
+    sim.camDist = 4.2;
     sim.camYaw = 0;
     return installInput();
   }, []);
 
   return (
-    <div
-      style={{
-        position: "absolute",
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        width: "100%",
-        height: "100%",
-        background: "#7eb8e0",
-      }}
-    >
+    <div style={{ position: "absolute", inset: 0, background: "#7eb8e0" }}>
       <Canvas
         dpr={1}
-        camera={{ position: [0, 3.2, 5.5], fov: 55, near: 0.1, far: 120 }}
-        gl={{
-          antialias: true,
-          alpha: false,
-          powerPreference: "default",
-          failIfMajorPerformanceCaveat: false,
-        }}
-        onCreated={({ gl }) => {
-          gl.setClearColor("#7eb8e0", 1);
-        }}
-        style={{
-          position: "absolute",
-          top: 0,
-          left: 0,
-          width: "100%",
-          height: "100%",
-          display: "block",
-        }}
+        camera={{ position: [0, 2.8, 4.5], fov: 60, near: 0.1, far: 120 }}
+        gl={{ antialias: true, alpha: false, powerPreference: "default", failIfMajorPerformanceCaveat: false }}
+        onCreated={({ gl }) => gl.setClearColor("#7eb8e0", 1)}
+        style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: "block" }}
       >
         <Scene />
       </Canvas>
