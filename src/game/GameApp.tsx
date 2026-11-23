@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { loadSave, sim, step, toggleUpgrades, queueScoop } from "@/game/sim";
@@ -164,6 +164,75 @@ function LeafField() {
   );
 }
 
+function Player() {
+  const leftLeg = useRef<THREE.Group>(null);
+  const rightLeg = useRef<THREE.Group>(null);
+  const leftArm = useRef<THREE.Group>(null);
+  const rightArm = useRef<THREE.Group>(null);
+  const body = useRef<THREE.Group>(null);
+
+  useFrame(() => {
+    const moving = sim.speed > 0.35;
+    const swing = moving ? Math.sin(sim.walk) * 0.62 : 0;
+    if (leftLeg.current) leftLeg.current.rotation.x = swing;
+    if (rightLeg.current) rightLeg.current.rotation.x = -swing;
+    if (leftArm.current) leftArm.current.rotation.x = -swing * 0.7;
+    if (rightArm.current) rightArm.current.rotation.x = swing * 0.7;
+    if (body.current) body.current.position.y = (sim.jumpY || 0) + (moving ? Math.abs(Math.sin(sim.walk)) * 0.04 : 0);
+  });
+
+  return (
+    <group position={[sim.px, 0, sim.pz]} rotation={[0, sim.yaw, 0]}>
+      <group ref={body}>
+        <mesh position={[0, 0.78, 0]} castShadow>
+          <boxGeometry args={[0.5, 0.68, 0.32]} />
+          <meshStandardMaterial color="#d15a2c" roughness={0.85} />
+        </mesh>
+        <mesh position={[0, 1.28, 0]} castShadow>
+          <boxGeometry args={[0.38, 0.38, 0.38]} />
+          <meshStandardMaterial color="#e4b48f" roughness={0.9} />
+        </mesh>
+        <mesh position={[0, 1.49, -0.03]} castShadow>
+          <boxGeometry args={[0.42, 0.16, 0.4]} />
+          <meshStandardMaterial color="#2a1a12" />
+        </mesh>
+        <group ref={leftLeg} position={[-0.13, 0.48, 0]}>
+          <mesh position={[0, -0.23, 0]} castShadow>
+            <boxGeometry args={[0.16, 0.46, 0.17]} />
+            <meshStandardMaterial color="#2c4c72" />
+          </mesh>
+          <mesh position={[0, -0.47, 0.04]} castShadow>
+            <boxGeometry args={[0.18, 0.12, 0.26]} />
+            <meshStandardMaterial color="#3a2616" />
+          </mesh>
+        </group>
+        <group ref={rightLeg} position={[0.13, 0.48, 0]}>
+          <mesh position={[0, -0.23, 0]} castShadow>
+            <boxGeometry args={[0.16, 0.46, 0.17]} />
+            <meshStandardMaterial color="#2c4c72" />
+          </mesh>
+          <mesh position={[0, -0.47, 0.04]} castShadow>
+            <boxGeometry args={[0.18, 0.12, 0.26]} />
+            <meshStandardMaterial color="#3a2616" />
+          </mesh>
+        </group>
+        <group ref={leftArm} position={[-0.34, 1.0, 0]}>
+          <mesh position={[0, -0.22, 0]} castShadow>
+            <boxGeometry args={[0.14, 0.42, 0.14]} />
+            <meshStandardMaterial color="#d15a2c" />
+          </mesh>
+        </group>
+        <group ref={rightArm} position={[0.34, 1.0, 0]}>
+          <mesh position={[0, -0.22, 0]} castShadow>
+            <boxGeometry args={[0.14, 0.42, 0.14]} />
+            <meshStandardMaterial color="#d15a2c" />
+          </mesh>
+        </group>
+      </group>
+    </group>
+  );
+}
+
 function Scene() {
   return (
     <>
@@ -275,33 +344,7 @@ function Scene() {
         </mesh>
       </group>
 
-      {/* Player */}
-      <group position={[sim.px, sim.jumpY || 0, sim.pz]} rotation={[0, sim.yaw, 0]}>
-        <mesh position={[0, 0.7, 0]}>
-          <boxGeometry args={[0.48, 0.72, 0.3]} />
-          <meshBasicMaterial color="#d15a2c" />
-        </mesh>
-        <mesh position={[0, 1.22, 0]}>
-          <boxGeometry args={[0.36, 0.36, 0.36]} />
-          <meshBasicMaterial color="#e4b48f" />
-        </mesh>
-        <mesh position={[-0.12, 0.22, 0]}>
-          <boxGeometry args={[0.15, 0.42, 0.16]} />
-          <meshBasicMaterial color="#2c4c72" />
-        </mesh>
-        <mesh position={[0.12, 0.22, 0]}>
-          <boxGeometry args={[0.15, 0.42, 0.16]} />
-          <meshBasicMaterial color="#2c4c72" />
-        </mesh>
-        <mesh position={[-0.32, 0.72, 0]}>
-          <boxGeometry args={[0.13, 0.48, 0.13]} />
-          <meshBasicMaterial color="#d15a2c" />
-        </mesh>
-        <mesh position={[0.32, 0.72, 0]}>
-          <boxGeometry args={[0.13, 0.48, 0.13]} />
-          <meshBasicMaterial color="#d15a2c" />
-        </mesh>
-      </group>
+      <Player />
 
       <Systems />
     </>
