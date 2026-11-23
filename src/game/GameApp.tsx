@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { loadSave, sim, step, toggleUpgrades, TOOLS } from "@/game/sim";
+import { loadSave, sim, step, toggleUpgrades } from "@/game/sim";
 
 const GAME_KEYS = new Set([
   "KeyW", "KeyA", "KeyS", "KeyD",
@@ -15,17 +15,26 @@ function Systems() {
     const dt = Math.min(delta, 0.05);
     step(dt);
 
-    // Chase camera with full yaw + pitch
-    const dist = sim.camDist;
-    const pitch = sim.camPitch;
+    // Fortnite-style: close behind + slightly above the character
+    const dist = sim.camDist;          // ~4.5 – 7
+    const pitch = sim.camPitch;        // look angle
     const yaw = sim.camYaw;
 
-    const cx = sim.px - Math.sin(yaw) * Math.cos(pitch) * dist;
-    const cy = 1.2 + Math.sin(pitch) * dist;
-    const cz = sim.pz - Math.cos(yaw) * Math.cos(pitch) * dist;
+    // Camera sits behind the player relative to look direction
+    const backX = Math.sin(yaw) * dist;
+    const backZ = Math.cos(yaw) * dist;
 
-    camera.position.lerp(new THREE.Vector3(cx, cy, cz), 1 - Math.exp(-8 * dt));
-    camera.lookAt(sim.px, 1.0, sim.pz);
+    const targetX = sim.px - backX;
+    const targetY = 1.6 + Math.sin(pitch) * dist * 0.7;
+    const targetZ = sim.pz - backZ;
+
+    // Smooth follow
+    camera.position.x += (targetX - camera.position.x) * (1 - Math.exp(-10 * dt));
+    camera.position.y += (targetY - camera.position.y) * (1 - Math.exp(-10 * dt));
+    camera.position.z += (targetZ - camera.position.z) * (1 - Math.exp(-10 * dt));
+
+    // Look at a point slightly above the character
+    camera.lookAt(sim.px, 1.15, sim.pz);
   });
   return null;
 }
@@ -57,8 +66,8 @@ function installInput() {
     const dy = e.clientY - lastY;
     lastX = e.clientX;
     lastY = e.clientY;
-    sim.camYaw -= dx * 0.005;
-    sim.camPitch = Math.min(1.1, Math.max(0.15, sim.camPitch + dy * 0.004));
+    sim.camYaw -= dx * 0.0055;
+    sim.camPitch = Math.min(0.95, Math.max(0.12, sim.camPitch + dy * 0.004));
   };
   const pointerUp = (e: PointerEvent) => {
     if (e.pointerId === lookId) lookId = null;
@@ -66,7 +75,7 @@ function installInput() {
   const wheel = (e: WheelEvent) => {
     if ((e.target as HTMLElement)?.closest("[data-ui]")) return;
     e.preventDefault();
-    sim.camDist = Math.min(12, Math.max(4, sim.camDist + Math.sign(e.deltaY) * 0.4));
+    sim.camDist = Math.min(8.5, Math.max(3.8, sim.camDist + Math.sign(e.deltaY) * 0.35));
   };
 
   window.addEventListener("keydown", down);
@@ -117,16 +126,15 @@ function LeafField() {
   const leaves = useMemo(() => {
     const arr: { x: number; z: number; color: string; s: number; r: number }[] = [];
     const colors = ["#e07a2f", "#c4491d", "#f0c14a", "#a33b22", "#d98a3a", "#e8b15a"];
-    for (let i = 0; i < 280; i++) {
-      const x = -13 + Math.random() * 26;
-      const z = -10 + Math.random() * 16;
-      // keep away from house front a bit
-      if (z > 7.5) continue;
+    for (let i = 0; i < 320; i++) {
+      const x = -13.5 + Math.random() * 27;
+      const z = -10.5 + Math.random() * 17;
+      if (z > 7.8) continue;
       arr.push({
         x,
         z,
         color: colors[i % colors.length],
-        s: 0.18 + Math.random() * 0.22,
+        s: 0.16 + Math.random() * 0.24,
         r: Math.random() * Math.PI,
       });
     }
@@ -153,7 +161,7 @@ function Scene() {
       <directionalLight position={[12, 22, 8]} intensity={1.15} />
 
       {/* Grass */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[50, 42]} />
         <meshBasicMaterial color="#3c7834" />
       </mesh>
@@ -168,7 +176,6 @@ function Scene() {
         <meshBasicMaterial color="#c49a6c" />
       </mesh>
 
-      {/* Leaves on the ground */}
       <LeafField />
 
       {/* House */}
@@ -217,7 +224,6 @@ function Scene() {
         </mesh>
       </group>
 
-      {/* Trees */}
       <Tree x={-8.5} z={-3.5} color="#d85a24" />
       <Tree x={7.2} z={-6.5} color="#e39b2d" scale={1.1} />
       <Tree x={-2.5} z={-9.2} color="#c43b2a" scale={0.9} />
@@ -225,7 +231,7 @@ function Scene() {
       <Tree x={-12.5} z={2.5} color="#b8431c" />
       <Tree x={4.5} z={-10.5} color="#d96b28" scale={0.8} />
 
-      {/* Fence posts */}
+      {/* Fence */}
       {Array.from({ length: 16 }, (_, i) => -15 + i * 2).map((x) => (
         <mesh key={`fn-${x}`} position={[x, 0.5, -12.5]}>
           <boxGeometry args={[0.14, 1.0, 0.14]} />
@@ -301,14 +307,6 @@ function Scene() {
           <cylinderGeometry args={[0.2, 0.2, 0.1, 10]} />
           <meshBasicMaterial color="#2a1a12" />
         </mesh>
-        <mesh position={[-0.5, 0.55, 0.18]} rotation={[0, 0, 0.3]}>
-          <boxGeometry args={[0.6, 0.06, 0.06]} />
-          <meshBasicMaterial color="#5c3b22" />
-        </mesh>
-        <mesh position={[-0.5, 0.55, -0.18]} rotation={[0, 0, 0.3]}>
-          <boxGeometry args={[0.6, 0.06, 0.06]} />
-          <meshBasicMaterial color="#5c3b22" />
-        </mesh>
       </group>
 
       {/* Pumpkins */}
@@ -321,23 +319,35 @@ function Scene() {
         <meshBasicMaterial color="#e07a2f" />
       </mesh>
 
-      {/* Player character (simple) */}
+      {/* Player – closer third person so you can see yourself */}
       <group position={[sim.px, 0, sim.pz]} rotation={[0, sim.yaw + Math.PI, 0]}>
-        <mesh position={[0, 0.55, 0]}>
-          <boxGeometry args={[0.55, 0.7, 0.35]} />
+        {/* body */}
+        <mesh position={[0, 0.7, 0]}>
+          <boxGeometry args={[0.5, 0.75, 0.32]} />
           <meshBasicMaterial color="#d15a2c" />
         </mesh>
-        <mesh position={[0, 1.15, 0]}>
-          <boxGeometry args={[0.4, 0.4, 0.4]} />
+        {/* head */}
+        <mesh position={[0, 1.25, 0]}>
+          <boxGeometry args={[0.38, 0.38, 0.38]} />
           <meshBasicMaterial color="#e4b48f" />
         </mesh>
-        <mesh position={[-0.15, 0.2, 0]}>
-          <boxGeometry args={[0.18, 0.4, 0.2]} />
+        {/* legs */}
+        <mesh position={[-0.13, 0.22, 0]}>
+          <boxGeometry args={[0.16, 0.44, 0.18]} />
           <meshBasicMaterial color="#2c4c72" />
         </mesh>
-        <mesh position={[0.15, 0.2, 0]}>
-          <boxGeometry args={[0.18, 0.4, 0.2]} />
+        <mesh position={[0.13, 0.22, 0]}>
+          <boxGeometry args={[0.16, 0.44, 0.18]} />
           <meshBasicMaterial color="#2c4c72" />
+        </mesh>
+        {/* arms */}
+        <mesh position={[-0.35, 0.75, 0]}>
+          <boxGeometry args={[0.14, 0.5, 0.14]} />
+          <meshBasicMaterial color="#d15a2c" />
+        </mesh>
+        <mesh position={[0.35, 0.75, 0]}>
+          <boxGeometry args={[0.14, 0.5, 0.14]} />
+          <meshBasicMaterial color="#d15a2c" />
         </mesh>
       </group>
 
@@ -350,8 +360,9 @@ export function GameCanvas() {
   useEffect(() => {
     loadSave();
     sim.playing = true;
-    sim.camPitch = 0.45;
-    sim.camDist = 7.5;
+    sim.camPitch = 0.38;
+    sim.camDist = 5.2; // closer Fortnite-style distance
+    sim.camYaw = 0.1;
     return installInput();
   }, []);
 
@@ -370,7 +381,7 @@ export function GameCanvas() {
     >
       <Canvas
         dpr={1}
-        camera={{ position: [2, 5.5, 11], fov: 52, near: 0.1, far: 120 }}
+        camera={{ position: [0, 3.5, 6], fov: 55, near: 0.1, far: 120 }}
         gl={{
           antialias: true,
           alpha: false,
