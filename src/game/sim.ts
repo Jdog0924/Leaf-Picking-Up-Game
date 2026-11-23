@@ -144,22 +144,9 @@ export type Pop = {
   fresh: boolean;
 };
 
-export type ControlsProbe = {
-  getYaw: () => number;
-  getSpeed: () => number;
-  setKeys?: (codes: string[]) => void;
-};
-
-declare global {
-  interface Window {
-    __controlsTest?: ControlsProbe;
-  }
-}
-
 const SAVE_KEY = "leafyard-v2";
 
 function samplePoint(i: number): { x: number; z: number } {
-  // Dense coverage across the whole yard with slight clustering near trees/house
   for (let k = 0; k < 40; k++) {
     const nearTree = Math.random() < 0.22;
     const nearCenter = Math.random() < 0.35;
@@ -212,15 +199,7 @@ function makeLeaf(i: number, falling: boolean): Leaf {
 
 const leaves: Leaf[] = Array.from({ length: LEAF_COUNT }, (_, i) => makeLeaf(i, false));
 const pops: Pop[] = Array.from({ length: POP_COUNT }, () => ({
-  x: 0,
-  y: -8,
-  z: 0,
-  vy: 0,
-  vx: 0,
-  vz: 0,
-  life: 0,
-  tint: 0,
-  fresh: false,
+  x: 0, y: -8, z: 0, vy: 0, vx: 0, vz: 0, life: 0, tint: 0, fresh: false,
 }));
 
 export const sim = {
@@ -231,9 +210,9 @@ export const sim = {
   vx: 0,
   vz: 0,
   speed: 0,
-  camYaw: 0.12,
-  camPitch: 0.52,
-  camDist: 6.8,
+  camYaw: 0,
+  camPitch: 0.35,
+  camDist: 5.0,
   userLooked: false,
   walk: 0,
   tool: 0,
@@ -263,6 +242,9 @@ export const sim = {
   moveX: 0,
   moveY: 0,
   prevSpace: false,
+  jumpY: 0,
+  jumpV: 0,
+  onGround: true,
   leaves,
   pops,
 };
@@ -288,7 +270,7 @@ function hintFor() {
   const tool = TOOLS[sim.tool];
   if (sim.carrying >= tool.carry) return "Full — dump in the gold ring";
   if (sim.carrying > 0) return "Carry them to the leaf bucket";
-  if (sim.lifetime === 0 && sim.tool === 0) return "Walk over a single leaf";
+  if (sim.lifetime === 0 && sim.tool === 0) return "Click near a leaf to pick it up";
   return tool.blurb;
 }
 
@@ -328,18 +310,11 @@ let mutedNow = false;
 
 function save() {
   if (typeof localStorage === "undefined") return;
-  const data = {
-    version: 2,
-    banked: sim.banked,
-    lifetime: sim.lifetime,
-    tool: sim.tool,
-  };
+  const data = { version: 2, banked: sim.banked, lifetime: sim.lifetime, tool: sim.tool };
   localStorage.setItem(SAVE_KEY, JSON.stringify(data));
 }
 
-export function persistGame() {
-  save();
-}
+export function persistGame() { save(); }
 
 export function loadSave() {
   if (typeof localStorage === "undefined") return;
@@ -352,9 +327,7 @@ export function loadSave() {
     sim.lifetime = Math.max(0, data.lifetime ?? 0);
     sim.tool = Math.max(0, Math.min(TOOLS.length - 1, data.tool ?? 0));
     sim.pile = Math.min(1, sim.lifetime / 180);
-  } catch {
-    /* ignore broken saves */
-  }
+  } catch { /* ignore */ }
   publish(true);
 }
 
@@ -362,9 +335,9 @@ export function startGame() {
   unlockAudio();
   sim.playing = true;
   sim.upgradesOpen = false;
-  sim.camYaw = 0.08;
-  sim.camPitch = 0.48;
-  sim.camDist = 6.4;
+  sim.camYaw = 0;
+  sim.camPitch = 0.35;
+  sim.camDist = 5.0;
   sim.userLooked = true;
   sim.banner = "";
   sim.bannerT = 0;
@@ -428,38 +401,25 @@ function burst(x: number, z: number, n: number, tint: number) {
     if (left <= 0) break;
     if (p.life > 0) continue;
     p.life = 0.55 + Math.random() * 0.15;
-    p.x = x;
-    p.y = 0.25;
-    p.z = z;
+    p.x = x; p.y = 0.25; p.z = z;
     p.vx = (Math.random() - 0.5) * 2.2;
     p.vz = (Math.random() - 0.5) * 2.2;
     p.vy = 2.1 + Math.random() * 1.2;
-    p.tint = tint;
-    p.fresh = true;
+    p.tint = tint; p.fresh = true;
     left--;
   }
 }
 
 function collide(x: number, z: number) {
   for (const t of TREES) {
-    const dx = x - t.x;
-    const dz = z - t.z;
-    const min = t.r + 0.46;
-    const d = Math.hypot(dx, dz);
-    if (d < min && d > 1e-5) {
-      x = t.x + (dx / d) * min;
-      z = t.z + (dz / d) * min;
-    }
+    const dx = x - t.x; const dz = z - t.z;
+    const min = t.r + 0.46; const d = Math.hypot(dx, dz);
+    if (d < min && d > 1e-5) { x = t.x + (dx / d) * min; z = t.z + (dz / d) * min; }
   }
   for (const s of SOLIDS) {
-    const dx = x - s.x;
-    const dz = z - s.z;
-    const min = s.r + 0.38;
-    const d = Math.hypot(dx, dz);
-    if (d < min && d > 1e-5) {
-      x = s.x + (dx / d) * min;
-      z = s.z + (dz / d) * min;
-    }
+    const dx = x - s.x; const dz = z - s.z;
+    const min = s.r + 0.38; const d = Math.hypot(dx, dz);
+    if (d < min && d > 1e-5) { x = s.x + (dx / d) * min; z = s.z + (dz / d) * min; }
   }
   if (x > SHED.minX - 0.42 && x < SHED.maxX + 0.42 && z > SHED.minZ - 0.42 && z < SHED.maxZ + 0.42) {
     const left = x - (SHED.minX - 0.42);
@@ -478,31 +438,17 @@ function collide(x: number, z: number) {
 }
 
 function readPad() {
-  let ix = 0;
-  let iz = 0;
-  if (typeof navigator === "undefined" || !navigator.getGamepads) return { ix, iz, scoop: false, lookX: 0, lookY: 0 };
-  let lookX = 0;
-  let lookY = 0;
-  let scoop = false;
-  const pads = navigator.getGamepads();
-  for (const pad of pads) {
+  let ix = 0, iz = 0, lookX = 0, lookY = 0, scoop = false;
+  if (typeof navigator === "undefined" || !navigator.getGamepads) return { ix, iz, scoop, lookX, lookY };
+  for (const pad of navigator.getGamepads()) {
     if (!pad) continue;
     const dz = 0.18;
-    let x = pad.axes[0] ?? 0;
-    let y = pad.axes[1] ?? 0;
+    let x = pad.axes[0] ?? 0; let y = pad.axes[1] ?? 0;
     const m = Math.hypot(x, y);
-    if (m < dz) {
-      x = 0;
-      y = 0;
-    } else {
-      const s = (m - dz) / ((1 - dz) * m);
-      x *= s;
-      y *= s;
-    }
-    ix += x;
-    iz += -y;
-    const rx = pad.axes[2] ?? 0;
-    const ry = pad.axes[3] ?? 0;
+    if (m < dz) { x = 0; y = 0; }
+    else { const s = (m - dz) / ((1 - dz) * m); x *= s; y *= s; }
+    ix += x; iz += -y;
+    const rx = pad.axes[2] ?? 0; const ry = pad.axes[3] ?? 0;
     if (Math.abs(rx) > 0.18) lookX += rx;
     if (Math.abs(ry) > 0.18) lookY += ry;
     if (pad.buttons[0]?.pressed) scoop = true;
@@ -518,8 +464,7 @@ function gust() {
     if (leaf.alive) continue;
     if (made >= 160) break;
     const p = samplePoint(80 + made);
-    leaf.x = p.x;
-    leaf.z = p.z;
+    leaf.x = p.x; leaf.z = p.z;
     leaf.drop = 2.4 + Math.random() * 2.2;
     leaf.alive = true;
     leaf.tint = (leaf.tint + 1) % LEAF_HEX.length;
@@ -549,16 +494,30 @@ export function step(dt: number) {
   const want = (code: string) => (forced ? forced.has(code) : sim.keys.has(code));
   const control = (sim.playing && !sim.upgradesOpen) || forced != null;
 
-  if (!sim.playing && !sim.userLooked && !forced) {
-    sim.camYaw = 0.18 + Math.sin(sim.time * 0.16) * 0.48;
-    sim.camPitch = 0.55;
+  // Jump
+  if (control && want("Space") && sim.onGround && !sim.prevSpace) {
+    sim.jumpV = 5.8;
+    sim.onGround = false;
+  }
+  sim.prevSpace = want("Space");
+
+  // Apply jump physics
+  if (!sim.onGround || sim.jumpV !== 0) {
+    sim.jumpV -= 18 * dt;
+    sim.jumpY += sim.jumpV * dt;
+    if (sim.jumpY <= 0) {
+      sim.jumpY = 0;
+      sim.jumpV = 0;
+      sim.onGround = true;
+    }
   }
 
   let ix = 0;
   let iz = 0;
   if (control) {
-    if (want("KeyW") || want("ArrowUp")) iz += 1;
-    if (want("KeyS") || want("ArrowDown")) iz -= 1;
+    // FIXED directions: W = forward, S = back, A = left, D = right
+    if (want("KeyW") || want("ArrowUp")) iz -= 1;   // forward (toward camera look)
+    if (want("KeyS") || want("ArrowDown")) iz += 1; // backward
     if (want("KeyD") || want("ArrowRight")) ix += 1;
     if (want("KeyA") || want("ArrowLeft")) ix -= 1;
     if (want("KeyQ")) sim.camYaw += dt * 1.5;
@@ -571,16 +530,16 @@ export function step(dt: number) {
       iz += pad.iz;
       if (Math.abs(pad.lookX) > 0) sim.camYaw -= pad.lookX * dt * 1.7;
       if (Math.abs(pad.lookY) > 0) {
-        sim.camPitch = Math.min(1.05, Math.max(0.22, sim.camPitch + pad.lookY * dt * 0.9));
+        sim.camPitch = Math.min(0.95, Math.max(0.12, sim.camPitch + pad.lookY * dt * 0.9));
       }
       if (pad.scoop) sim.scoop = Math.max(sim.scoop, 0.2);
     }
   }
 
-  const space = control && want("Space");
-  if ((space && !sim.prevSpace) || sim.scoopQueued) sim.scoop = 0.42;
-  sim.scoopQueued = false;
-  sim.prevSpace = space;
+  if (sim.scoopQueued) {
+    sim.scoop = 0.45;
+    sim.scoopQueued = false;
+  }
 
   let inputMag = Math.hypot(ix, iz);
   if (inputMag > 1) {
@@ -590,13 +549,17 @@ export function step(dt: number) {
   }
 
   const tool = TOOLS[sim.tool];
-  const sprint = !forced && sim.keys.has("ShiftLeft") ? 1.28 : 1;
-  const fX = -Math.sin(sim.camYaw);
-  const fZ = -Math.cos(sim.camYaw);
+  const sprint = !forced && (sim.keys.has("ShiftLeft") || sim.keys.has("ShiftRight")) ? 1.28 : 1;
+
+  // Movement relative to camera yaw
+  const fX = Math.sin(sim.camYaw);
+  const fZ = Math.cos(sim.camYaw);
   const rX = Math.cos(sim.camYaw);
   const rZ = -Math.sin(sim.camYaw);
+
   const wishX = (fX * iz + rX * ix) * tool.speed * sprint;
   const wishZ = (fZ * iz + rZ * ix) * tool.speed * sprint;
+
   const accel = 1 - Math.exp(-14 * dt);
   sim.vx += (wishX - sim.vx) * accel;
   sim.vz += (wishZ - sim.vz) * accel;
@@ -605,7 +568,7 @@ export function step(dt: number) {
   if (sim.speed > 0.3) {
     const nx = sim.vx / sim.speed;
     const nz = sim.vz / sim.speed;
-    const desired = Math.atan2(-nx, -nz);
+    const desired = Math.atan2(nx, nz);
     const diff = Math.atan2(Math.sin(desired - sim.yaw), Math.cos(desired - sim.yaw));
     sim.yaw += diff * (1 - Math.exp(-10 * dt));
     sim.walk += dt * (2.2 + sim.speed * 1.5);
@@ -625,8 +588,8 @@ export function step(dt: number) {
   const pull = tool.pull * (scooping ? 1.7 : 1);
 
   if (magnet > 0 && sim.carrying < tool.carry) {
-    const faceX = -Math.sin(sim.yaw);
-    const faceZ = -Math.cos(sim.yaw);
+    const faceX = Math.sin(sim.yaw);
+    const faceZ = Math.cos(sim.yaw);
     for (const leaf of sim.leaves) {
       if (!leaf.alive) continue;
       if (leaf.drop > 0.4 && tool.mode !== "omni") continue;
@@ -655,8 +618,7 @@ export function step(dt: number) {
       if (d <= radius) nearIdx.push(i);
     }
     nearIdx.sort((a, b) => {
-      const la = sim.leaves[a];
-      const lb = sim.leaves[b];
+      const la = sim.leaves[a]; const lb = sim.leaves[b];
       return (la.x - sim.px) ** 2 + (la.z - sim.pz) ** 2 - ((lb.x - sim.px) ** 2 + (lb.z - sim.pz) ** 2);
     });
     const room = tool.carry - sim.carrying;
@@ -708,10 +670,7 @@ export function step(dt: number) {
     if (leaf.drop > 0) leaf.drop = Math.max(0, leaf.drop - dt * 3.4);
     if (sim.tool === 0 && sim.carrying === 0 && leaf.drop <= 0) {
       const d = Math.hypot(leaf.x - sim.px, leaf.z - sim.pz);
-      if (d < nearestD) {
-        nearestD = d;
-        nearest = i;
-      }
+      if (d < nearestD) { nearestD = d; nearest = i; }
     }
   }
   sim.alive = alive;
@@ -743,14 +702,4 @@ export function step(dt: number) {
 
 export function fmt(n: number) {
   return Math.floor(n).toLocaleString("en-US");
-}
-
-if (typeof window !== "undefined") {
-  window.__controlsTest = {
-    getYaw: () => sim.yaw,
-    getSpeed: () => sim.speed,
-    setKeys: (codes: string[]) => {
-      sim.forcedKeys = new Set(codes);
-    },
-  };
 }
