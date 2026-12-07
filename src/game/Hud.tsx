@@ -98,7 +98,7 @@ export function Hud() {
 
           {fine ? (
             <p className="pointer-events-none absolute inset-x-0 bottom-4 text-center text-sm font-extrabold text-cream lede">
-              WASD walk · drag look · Space scoop · Shift run
+              WASD walk · drag look · right-click scoop · Space jump · Shift run
             </p>
           ) : null}
 
@@ -134,7 +134,7 @@ function StartScreen() {
           Walk the yard like you own it. Pinch one leaf at a time, drop it in the bucket with the gold ring, and buy a
           bigger tool when the pile is deep enough.
         </p>
-        <p className="mt-2 text-sm font-extrabold text-ink">WASD or the stick to move. Drag to look around. Space scoops harder.</p>
+        <p className="mt-2 text-sm font-extrabold text-ink">WASD or the stick to move. Drag to look around. Right-click to scoop, Space to jump.</p>
         <button type="button" className="btn-primary mt-4 w-full text-lg" onClick={() => startGame()}>
           Start
         </button>
