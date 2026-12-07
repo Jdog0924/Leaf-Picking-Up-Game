@@ -311,7 +311,6 @@ function Scene() {
 export function GameCanvas() {
   useEffect(() => {
     loadSave();
-    sim.playing = true;
     sim.camPitch = 0.28;
     sim.camDist = 4.2;
     sim.camYaw = 0;
