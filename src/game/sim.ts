@@ -270,7 +270,7 @@ function hintFor() {
   const tool = TOOLS[sim.tool];
   if (sim.carrying >= tool.carry) return "Full — dump in the gold ring";
   if (sim.carrying > 0) return "Carry them to the leaf bucket";
-  if (sim.lifetime === 0 && sim.tool === 0) return "Click near a leaf to pick it up";
+  if (sim.lifetime === 0 && sim.tool === 0) return "Right-click near a leaf to pick it up";
   return tool.blurb;
 }
 
