@@ -1,0 +1,50 @@
+name: Security dependency remediation
+
+on:
+  push:
+    branches:
+      - security-and-quality-baseline-2026-12-17
+
+permissions:
+  contents: write
+
+jobs:
+  update-and-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out security branch
+        uses: actions/checkout@v4
+        with:
+          ref: security-and-quality-baseline-2026-12-17
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Regenerate lockfile without install scripts
+        run: npm install --package-lock-only --ignore-scripts
+      - name: Apply non-breaking security updates only
+        run: npm audit fix --ignore-scripts
+      - name: Install updated dependency tree
+        run: npm ci
+      - name: Run tests
+        run: npm test
+      - name: Type-check
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      - name: Build without database migration
+        run: npm run build:dev
+      - name: Require no high or critical advisories
+        run: npm audit --audit-level=high
+      - name: Commit verified lockfile changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          if git diff --cached --quiet; then
+            echo "No dependency changes to commit."
+          else
+            git commit -m "fix: update vulnerable npm dependencies"
+            git push origin HEAD:security-and-quality-baseline-2026-12-17
+          fi
