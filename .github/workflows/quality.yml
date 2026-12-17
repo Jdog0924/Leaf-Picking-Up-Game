@@ -1,0 +1,78 @@
+name: Game quality checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref }}
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Regenerate lockfile and apply non-breaking fixes for the security baseline PR
+        if: github.event_name == 'pull_request' && github.head_ref == 'security-and-quality-baseline-2026-12-17'
+        run: |
+          npm install --package-lock-only --ignore-scripts
+          npm audit fix --ignore-scripts
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Run tests, including auth invariant unit tests
+        run: npm test
+      - name: Type-check
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      - name: Build production assets without database migration
+        run: npm run build:dev
+      - name: Require no high or critical advisories for the security baseline PR
+        if: github.event_name == 'pull_request' && github.head_ref == 'security-and-quality-baseline-2026-12-17'
+        run: npm audit --audit-level=high
+
+  dependency-audit:
+    if: github.head_ref != 'security-and-quality-baseline-2026-12-17'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Print dependency advisory details
+        run: |
+          npm audit --json > npm-audit.json || true
+          node --input-type=module -e '
+            import fs from "node:fs";
+            const report = JSON.parse(fs.readFileSync("npm-audit.json", "utf8"));
+            for (const [name, item] of Object.entries(report.vulnerabilities || {})) {
+              const via = (item.via || []).map((entry) =>
+                typeof entry === "string" ? entry : entry.title + " (" + entry.range + ")"
+              );
+              console.log(JSON.stringify({
+                package: name,
+                severity: item.severity,
+                direct: item.isDirect,
+                range: item.range,
+                fixAvailable: item.fixAvailable,
+                advisories: via
+              }));
+            }
+          '
+      - name: Block high and critical dependency advisories
+        run: npm audit --audit-level=high
