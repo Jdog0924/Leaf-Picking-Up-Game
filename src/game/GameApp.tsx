@@ -46,7 +46,8 @@ function installInput() {
     if (e.code === "Escape") toggleUpgrades(false);
   };
   const up = (e: KeyboardEvent) => sim.keys.delete(e.code);
-  const blur = () => sim.keys.clear();
+  const blur = () => { sim.keys.clear(); sim.moveX = 0; sim.moveY = 0; lookId = null; };
+  const visibility = () => { if (document.hidden) blur(); };
 
   let lookId: number | null = null;
   let lastX = 0;
@@ -95,6 +96,7 @@ function installInput() {
   window.addEventListener("keydown", down);
   window.addEventListener("keyup", up);
   window.addEventListener("blur", blur);
+  document.addEventListener("visibilitychange", visibility);
   window.addEventListener("pointerdown", pointerDown);
   window.addEventListener("pointermove", pointerMove);
   window.addEventListener("pointerup", pointerUp);
@@ -106,6 +108,7 @@ function installInput() {
     window.removeEventListener("keydown", down);
     window.removeEventListener("keyup", up);
     window.removeEventListener("blur", blur);
+    document.removeEventListener("visibilitychange", visibility);
     window.removeEventListener("pointerdown", pointerDown);
     window.removeEventListener("pointermove", pointerMove);
     window.removeEventListener("pointerup", pointerUp);
