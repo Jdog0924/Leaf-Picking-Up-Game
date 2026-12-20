@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { loadSave, sim, step, toggleUpgrades, queueScoop } from "@/game/sim";
@@ -46,9 +46,10 @@ function installInput() {
     if (e.code === "Escape") toggleUpgrades(false);
   };
   const up = (e: KeyboardEvent) => sim.keys.delete(e.code);
-  const blur = () => sim.keys.clear();
-
   let lookId: number | null = null;
+  const blur = () => { sim.keys.clear(); sim.moveX = 0; sim.moveY = 0; lookId = null; };
+  const visibility = () => { if (document.hidden) blur(); };
+
   let lastX = 0;
   let lastY = 0;
 
@@ -95,6 +96,7 @@ function installInput() {
   window.addEventListener("keydown", down);
   window.addEventListener("keyup", up);
   window.addEventListener("blur", blur);
+  document.addEventListener("visibilitychange", visibility);
   window.addEventListener("pointerdown", pointerDown);
   window.addEventListener("pointermove", pointerMove);
   window.addEventListener("pointerup", pointerUp);
@@ -106,6 +108,7 @@ function installInput() {
     window.removeEventListener("keydown", down);
     window.removeEventListener("keyup", up);
     window.removeEventListener("blur", blur);
+    document.removeEventListener("visibilitychange", visibility);
     window.removeEventListener("pointerdown", pointerDown);
     window.removeEventListener("pointermove", pointerMove);
     window.removeEventListener("pointerup", pointerUp);
@@ -135,6 +138,7 @@ function Tree({ x, z, color = "#d85a24", scale = 1 }: { x: number; z: number; co
 }
 
 function LeafField() {
+  const meshRef = useRef<THREE.InstancedMesh>(null);
   const leaves = useMemo(() => {
     const arr: { x: number; z: number; color: string; s: number; r: number }[] = [];
     const colors = ["#e07a2f", "#c4491d", "#f0c14a", "#a33b22", "#d98a3a", "#e8b15a"];
@@ -152,15 +156,30 @@ function LeafField() {
     return arr;
   }, []);
 
+  useLayoutEffect(() => {
+    const mesh = meshRef.current;
+    if (!mesh) return;
+
+    const transform = new THREE.Object3D();
+    mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+    leaves.forEach((leaf, index) => {
+      transform.position.set(leaf.x, 0.04, leaf.z);
+      transform.rotation.set(-Math.PI / 2, 0, leaf.r);
+      transform.scale.setScalar(leaf.s);
+      transform.updateMatrix();
+      mesh.setMatrixAt(index, transform.matrix);
+      mesh.setColorAt(index, new THREE.Color(leaf.color));
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  }, [leaves]);
+
   return (
-    <group>
-      {leaves.map((l, i) => (
-        <mesh key={i} position={[l.x, 0.04, l.z]} rotation={[-Math.PI / 2, 0, l.r]}>
-          <circleGeometry args={[l.s, 5]} />
-          <meshBasicMaterial color={l.color} side={THREE.DoubleSide} />
-        </mesh>
-      ))}
-    </group>
+    <instancedMesh ref={meshRef} args={[undefined, undefined, leaves.length]}>
+      <circleGeometry args={[1, 5]} />
+      <meshBasicMaterial side={THREE.DoubleSide} />
+    </instancedMesh>
   );
 }
 

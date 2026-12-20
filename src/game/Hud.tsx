@@ -243,22 +243,33 @@ function Joystick() {
       if (e.pointerId !== id) return;
       apply(e.clientX, e.clientY, true);
     };
-    const up = (e: PointerEvent) => {
-      if (e.pointerId !== id) return;
+    const release = () => {
       id = null;
       sim.moveX = 0;
       sim.moveY = 0;
       setKnob({ x: 0, y: 0 });
     };
+    const up = (e: PointerEvent) => {
+      if (e.pointerId !== id) return;
+      release();
+    };
+    const visibility = () => { if (document.hidden) release(); };
     el.addEventListener("pointerdown", down);
     el.addEventListener("pointermove", move);
     el.addEventListener("pointerup", up);
     el.addEventListener("pointercancel", up);
+    window.addEventListener("blur", release);
+    document.addEventListener("visibilitychange", visibility);
     return () => {
+      id = null;
+      sim.moveX = 0;
+      sim.moveY = 0;
       el.removeEventListener("pointerdown", down);
       el.removeEventListener("pointermove", move);
       el.removeEventListener("pointerup", up);
       el.removeEventListener("pointercancel", up);
+      window.removeEventListener("blur", release);
+      document.removeEventListener("visibilitychange", visibility);
     };
   }, []);
 

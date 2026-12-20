@@ -17,6 +17,9 @@
  * broker env var and this constant together.
  */
 export const PREVIEW_CLIENT_ID = "grok_preview";
+// SECURITY: This shared low-privilege preview credential is currently source-visible
+// and must be treated as public. Issue #4 tracks broker rotation and secure runtime
+// injection. Do not reuse it for deployed apps or any other OAuth client.
 export const PREVIEW_CLIENT_SECRET =
   "8bcdb7fc5a33874ad933ca568918d5790388a0795e44c4d1dea691f801b17ec5";
 
@@ -27,6 +30,6 @@ export const GROK_ISSUER_DEFAULT = "https://auth.grok.me";
  * Host patterns whose callbacks the preview client accepts. Better Auth derives
  * the live preview's real origin from the request host and validates it against
  * this list (wildcard-matched), so the OAuth `redirect_uri` becomes the concrete
- * `https://<preview-host>/api/auth/oauth2/callback/...` the broker allows.
+ * `https://<preview-host>/api/auth/callback/...` the broker allows.
  */
 export const PREVIEW_ALLOWED_HOSTS = ["*.grok-sandbox.com"] as const;
