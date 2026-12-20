@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Hud } from "@/game/Hud";
 
 const GameCanvas = lazy(() =>
@@ -12,11 +12,16 @@ export const Route = createFileRoute("/")({
 });
 
 function Home() {
-  const [started, setStarted] = useState(false);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setReady(true));
+    return () => cancelAnimationFrame(frame);
+  }, []);
 
   return (
     <main className="game-root">
-      {started ? (
+      {ready ? (
         <Suspense
           fallback={
             <div
@@ -37,7 +42,7 @@ function Home() {
           aria-hidden="true"
         />
       )}
-      <Hud onStart={() => setStarted(true)} />
+      <Hud />
     </main>
   );
 }
