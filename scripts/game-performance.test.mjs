@@ -29,7 +29,11 @@ test("Backgrounding or losing focus clears held movement controls", () => {
   assert.match(game, /addEventListener\("blur", blur\)/);
   assert.match(game, /sim\.moveX = 0/);
   assert.match(game, /sim\.moveY = 0/);
-  assert.match(game, /removeEventListener\("visibilitychange", visibility\)/);\n  assert.match(hud, /addEventListener\("blur", release\)/);\n  assert.match(hud, /addEventListener\("visibilitychange", visibility\)/);\n  assert.match(hud, /sim\.moveX = 0/);\n  assert.match(hud, /sim\.moveY = 0/);
+  assert.match(game, /removeEventListener\("visibilitychange", visibility\)/);
+  assert.match(hud, /addEventListener\("blur", release\)/);
+  assert.match(hud, /addEventListener\("visibilitychange", visibility\)/);
+  assert.match(hud, /sim\.moveX = 0/);
+  assert.match(hud, /sim\.moveY = 0/);
 });
 
 test("Saved progress is validated and storage failures do not crash a session", () => {
