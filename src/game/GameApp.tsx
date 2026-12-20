@@ -46,10 +46,10 @@ function installInput() {
     if (e.code === "Escape") toggleUpgrades(false);
   };
   const up = (e: KeyboardEvent) => sim.keys.delete(e.code);
+  let lookId: number | null = null;
   const blur = () => { sim.keys.clear(); sim.moveX = 0; sim.moveY = 0; lookId = null; };
   const visibility = () => { if (document.hidden) blur(); };
 
-  let lookId: number | null = null;
   let lastX = 0;
   let lastY = 0;
 
