@@ -12,7 +12,7 @@ test("The 3D scene is lazy-loaded after the player starts", () => {
   assert.match(route, /lazy\(/);
   assert.match(route, /import\("@\/game\/GameApp"\)/);
   assert.match(route, /<Suspense/);
-  assert.match(route, /<Hud onStart=\{\(\) => setStarted\(true\)\}/);
+  assert.match(route, /requestAnimationFrame\(\(\) => setReady\(true\)\)/);
   assert.doesNotMatch(route, /import \{ GameCanvas \} from/);
 });
 
