@@ -5,6 +5,12 @@ on:
     branches:
       - security-and-quality-baseline-2026-12-17
 
+# Serialize remediation runs so two workflow instances cannot race while
+# committing the updated lockfile back to the same pull-request branch.
+concurrency:
+  group: security-dependency-remediation-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
@@ -40,11 +46,12 @@ jobs:
       - name: Commit verified lockfile changes
         run: |
           git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.email "41898282+users.noreply.github.com"
           git add package.json package-lock.json
           if git diff --cached --quiet; then
             echo "No dependency changes to commit."
           else
             git commit -m "fix: update vulnerable npm dependencies"
+            git pull --rebase origin security-and-quality-baseline-2026-12-17
             git push origin HEAD:security-and-quality-baseline-2026-12-17
           fi
