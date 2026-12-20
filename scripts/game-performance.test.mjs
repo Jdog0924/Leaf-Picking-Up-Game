@@ -8,7 +8,7 @@ const [route, game, simulation] = await Promise.all([
   readFile(new URL("../src/game/sim.ts", import.meta.url), "utf8")
 ]);
 
-test("The 3D scene is lazy-loaded after the player starts", () => {
+test("The 3D scene is lazy-loaded after the first paint", () => {
   assert.match(route, /lazy\(/);
   assert.match(route, /import\("@\/game\/GameApp"\)/);
   assert.match(route, /<Suspense/);
