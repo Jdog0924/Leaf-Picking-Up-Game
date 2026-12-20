@@ -13,7 +13,7 @@ import {
   useHud,
 } from "@/game/sim";
 
-export function Hud() {
+export function Hud({ onStart }: { onStart?: () => void }) {
   const hud = useHud();
   const [touch, setTouch] = useState(false);
   const [fine, setFine] = useState(true);
@@ -39,7 +39,7 @@ export function Hud() {
 
   return (
     <div className="pointer-events-none absolute inset-0 z-10">
-      {!hud.playing ? <StartScreen /> : null}
+      {!hud.playing ? <StartScreen onStart={onStart} /> : null}
 
       {hud.playing ? (
         <>
@@ -116,7 +116,7 @@ export function Hud() {
   );
 }
 
-function StartScreen() {
+function StartScreen({ onStart }: { onStart?: () => void }) {
   return (
     <div className="absolute inset-0 flex flex-col">
       <div className="px-4 pt-5 text-center sm:pt-8">
@@ -135,7 +135,7 @@ function StartScreen() {
           bigger tool when the pile is deep enough.
         </p>
         <p className="mt-2 text-sm font-extrabold text-ink">WASD or the stick to move. Drag to look around. Right-click to scoop, Space to jump.</p>
-        <button type="button" className="btn-primary mt-4 w-full text-lg" onClick={() => startGame()}>
+        <button type="button" className="btn-primary mt-4 w-full text-lg" onClick={() => { startGame(); onStart?.(); }}>
           Start
         </button>
       </div>
