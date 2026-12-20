@@ -310,8 +310,17 @@ let mutedNow = false;
 
 function save() {
   if (typeof localStorage === "undefined") return;
-  const data = { version: 2, banked: sim.banked, lifetime: sim.lifetime, tool: sim.tool };
-  localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+  const data = {
+    version: 2,
+    banked: Number.isFinite(sim.banked) ? Math.max(0, sim.banked) : 0,
+    lifetime: Number.isFinite(sim.lifetime) ? Math.max(0, sim.lifetime) : 0,
+    tool: Number.isInteger(sim.tool) ? Math.max(0, Math.min(TOOLS.length - 1, sim.tool)) : 0,
+  };
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+  } catch {
+    // Keep the current session playable if browser storage is full or unavailable.
+  }
 }
 
 export function persistGame() { save(); }
@@ -321,11 +330,15 @@ export function loadSave() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return;
-    const data = JSON.parse(raw) as { version?: number; banked?: number; lifetime?: number; tool?: number };
-    if (data.version !== 2 && data.version !== 1) return;
-    sim.banked = Math.max(0, data.banked ?? 0);
-    sim.lifetime = Math.max(0, data.lifetime ?? 0);
-    sim.tool = Math.max(0, Math.min(TOOLS.length - 1, data.tool ?? 0));
+    const data = JSON.parse(raw) as { version?: number; banked?: unknown; lifetime?: unknown; tool?: unknown };
+    if (!data || typeof data !== "object" || (data.version !== 2 && data.version !== 1)) return;
+    const nonNegative = (value: unknown) =>
+      typeof value === "number" && Number.isFinite(value) ? Math.max(0, value) : 0;
+    sim.banked = nonNegative(data.banked);
+    sim.lifetime = nonNegative(data.lifetime);
+    sim.tool = typeof data.tool === "number" && Number.isInteger(data.tool)
+      ? Math.max(0, Math.min(TOOLS.length - 1, data.tool))
+      : 0;
     sim.pile = Math.min(1, sim.lifetime / 180);
   } catch { /* ignore */ }
   publish(true);
