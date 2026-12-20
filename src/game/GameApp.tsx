@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { loadSave, sim, step, toggleUpgrades, queueScoop } from "@/game/sim";
@@ -135,6 +135,7 @@ function Tree({ x, z, color = "#d85a24", scale = 1 }: { x: number; z: number; co
 }
 
 function LeafField() {
+  const meshRef = useRef<THREE.InstancedMesh>(null);
   const leaves = useMemo(() => {
     const arr: { x: number; z: number; color: string; s: number; r: number }[] = [];
     const colors = ["#e07a2f", "#c4491d", "#f0c14a", "#a33b22", "#d98a3a", "#e8b15a"];
@@ -152,15 +153,30 @@ function LeafField() {
     return arr;
   }, []);
 
+  useLayoutEffect(() => {
+    const mesh = meshRef.current;
+    if (!mesh) return;
+
+    const transform = new THREE.Object3D();
+    mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+    leaves.forEach((leaf, index) => {
+      transform.position.set(leaf.x, 0.04, leaf.z);
+      transform.rotation.set(-Math.PI / 2, 0, leaf.r);
+      transform.scale.setScalar(leaf.s);
+      transform.updateMatrix();
+      mesh.setMatrixAt(index, transform.matrix);
+      mesh.setColorAt(index, new THREE.Color(leaf.color));
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  }, [leaves]);
+
   return (
-    <group>
-      {leaves.map((l, i) => (
-        <mesh key={i} position={[l.x, 0.04, l.z]} rotation={[-Math.PI / 2, 0, l.r]}>
-          <circleGeometry args={[l.s, 5]} />
-          <meshBasicMaterial color={l.color} side={THREE.DoubleSide} />
-        </mesh>
-      ))}
-    </group>
+    <instancedMesh ref={meshRef} args={[undefined, undefined, leaves.length]}>
+      <circleGeometry args={[1, 5]} />
+      <meshBasicMaterial side={THREE.DoubleSide} />
+    </instancedMesh>
   );
 }
 
