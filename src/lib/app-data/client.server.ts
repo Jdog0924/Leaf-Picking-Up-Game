@@ -279,7 +279,7 @@ function tokenIdentityKey(token: string): string {
         }
       }
     } catch {
-      // Opaque or malformed tokens fall back to the token-only hash below.
+      return createHash("sha256").update(token).digest("base64url");
     }
   }
   return createHash("sha256").update(token).digest("base64url");
