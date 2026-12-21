@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { parseGameSave, serializeGameSave } from "./save";
 import { sfxCrinkle, sfxDump, sfxFoot, sfxUpgrade, setMuted, unlockAudio } from "@/game/audio";
 import {
   BOUNDS,
@@ -310,8 +311,15 @@ let mutedNow = false;
 
 function save() {
   if (typeof localStorage === "undefined") return;
-  const data = { version: 2, banked: sim.banked, lifetime: sim.lifetime, tool: sim.tool };
-  localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+  try {
+    localStorage.setItem(SAVE_KEY, serializeGameSave({
+      banked: sim.banked,
+      lifetime: sim.lifetime,
+      tool: sim.tool,
+    }, TOOLS.length));
+  } catch {
+    // Storage can be disabled or full. The game remains playable in memory.
+  }
 }
 
 export function persistGame() { save(); }
@@ -319,16 +327,16 @@ export function persistGame() { save(); }
 export function loadSave() {
   if (typeof localStorage === "undefined") return;
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) return;
-    const data = JSON.parse(raw) as { version?: number; banked?: number; lifetime?: number; tool?: number };
-    if (data.version !== 2 && data.version !== 1) return;
-    sim.banked = Math.max(0, data.banked ?? 0);
-    sim.lifetime = Math.max(0, data.lifetime ?? 0);
-    sim.tool = Math.max(0, Math.min(TOOLS.length - 1, data.tool ?? 0));
+    const data = parseGameSave(localStorage.getItem(SAVE_KEY), TOOLS.length);
+    if (!data) return;
+    sim.banked = data.banked;
+    sim.lifetime = data.lifetime;
+    sim.tool = data.tool;
     sim.pile = Math.min(1, sim.lifetime / 180);
-  } catch { /* ignore */ }
-  publish(true);
+    publish(true);
+  } catch {
+    // Ignore malformed or unavailable browser storage.
+  }
 }
 
 export function startGame() {
