@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { loadSave, sim, step, toggleUpgrades, queueScoop } from "@/game/sim";
+import { loadSave, persistGame, sim, step, toggleUpgrades, queueScoop } from "@/game/sim";
 
 const GAME_KEYS = new Set([
   "KeyW", "KeyA", "KeyS", "KeyD",
@@ -46,9 +46,19 @@ function installInput() {
     if (e.code === "Escape") toggleUpgrades(false);
   };
   const up = (e: KeyboardEvent) => sim.keys.delete(e.code);
-  const blur = () => sim.keys.clear();
-
   let lookId: number | null = null;
+  const resetInput = () => {
+    sim.keys.clear();
+    lookId = null;
+  };
+  const onPageHide = () => {
+    resetInput();
+    persistGame();
+  };
+  const onVisibilityChange = () => {
+    if (document.visibilityState === "hidden") onPageHide();
+  };
+
   let lastX = 0;
   let lastY = 0;
 
@@ -94,7 +104,9 @@ function installInput() {
 
   window.addEventListener("keydown", down);
   window.addEventListener("keyup", up);
-  window.addEventListener("blur", blur);
+  window.addEventListener("blur", resetInput);
+  window.addEventListener("pagehide", onPageHide);
+  document.addEventListener("visibilitychange", onVisibilityChange);
   window.addEventListener("pointerdown", pointerDown);
   window.addEventListener("pointermove", pointerMove);
   window.addEventListener("pointerup", pointerUp);
@@ -105,7 +117,9 @@ function installInput() {
   return () => {
     window.removeEventListener("keydown", down);
     window.removeEventListener("keyup", up);
-    window.removeEventListener("blur", blur);
+    window.removeEventListener("blur", resetInput);
+    window.removeEventListener("pagehide", onPageHide);
+    document.removeEventListener("visibilitychange", onVisibilityChange);
     window.removeEventListener("pointerdown", pointerDown);
     window.removeEventListener("pointermove", pointerMove);
     window.removeEventListener("pointerup", pointerUp);
