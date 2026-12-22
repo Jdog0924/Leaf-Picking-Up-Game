@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+<rect width="1200" height="630" fill="#8ec5ea"/>
+<path d="M0 470C190 410 320 500 520 450s420-70 680 10v170H0Z" fill="#3c7834"/>
+<path d="M0 525c210-65 370 25 590-28s400-35 610 18v115H0Z" fill="#2f6a3a"/>
+<g transform="translate(900 150)" fill="#e7b34a"><path d="M100 0c38 50 55 94 45 132-10 39-46 63-88 51C15 171-6 131 9 91 24 52 60 22 100 0Z"/><path d="M96 28 63 146" fill="none" stroke="#5c3b22" stroke-width="8" stroke-linecap="round"/></g>
+<text x="88" y="160" fill="#3a2616" font-family="system-ui,sans-serif" font-size="24" font-weight="800" letter-spacing="5">LEAF YARD · 3D BACKYARD GAME</text>
+<text x="82" y="295" fill="#f6edd8" font-family="Georgia,serif" font-size="94" font-weight="700">Pick. Scoop. Upgrade.</text>
+<text x="90" y="370" fill="#3a2616" font-family="system-ui,sans-serif" font-size="30" font-weight="700">A little game about a very leafy yard.</text>
+</svg>

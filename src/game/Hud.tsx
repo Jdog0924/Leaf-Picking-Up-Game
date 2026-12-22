@@ -138,6 +138,11 @@ function StartScreen() {
         <button type="button" className="btn-primary mt-4 w-full text-lg" onClick={() => startGame()}>
           Start
         </button>
+        <nav className="mt-4 flex flex-wrap justify-center gap-4 text-xs font-extrabold text-bark" aria-label="Privacy and legal information">
+          <a href="/privacy.html" className="underline underline-offset-4">Privacy</a>
+          <a href="/terms.html" className="underline underline-offset-4">Terms</a>
+          <a href="/cookie-policy.html" className="underline underline-offset-4">Storage</a>
+        </nav>
       </div>
     </div>
   );
