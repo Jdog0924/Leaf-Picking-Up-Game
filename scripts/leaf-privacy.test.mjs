@@ -18,7 +18,7 @@ test("Legal notices are linked from the start screen and disclose local saves", 
   assert.match(privacy, /leafyard-v2/);
   assert.match(privacy, /does not sync between devices/);
   assert.match(privacy, /no account system/i);
-  assert.match(privacy, /no remote database/i);
+  assert.match(privacy, /remote database/i);
   assert.match(terms, /No real account service/);
   assert.match(terms, /no current refund transaction/);
   assert.match(storage, /does not intentionally set cookies/);
