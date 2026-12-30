@@ -1,6 +1,3 @@
 node_modules/
-.project_id
-.github_repo
 .env
 .env.*
-!.env.example
