@@ -173,3 +173,11 @@
 
 button{white-space:nowrap}
 a:focus-visible{outline:3px solid var(--color-gold);outline-offset:3px}
+
+
+:root{--focus-ring:#764414}
+.btn-quiet{transition:transform 150ms ease,background-color 150ms ease}
+.btn-quiet:active:not(:disabled){transform:scale(.96)}
+.meter>span{transition:width 180ms cubic-bezier(.2,.8,.2,1)}
+button:focus-visible,a:focus-visible{outline:3px solid var(--color-cream);box-shadow:0 0 0 5px var(--focus-ring);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
