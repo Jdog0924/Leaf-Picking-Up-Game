@@ -14,9 +14,11 @@ export const Route = createRootRoute({
       { property: "og:type", content: "website" },
       { property: "og:title", content: "Leaf Yard | 3D leaf-picking game" },
       { property: "og:description", content: "Pick up leaves, fill the bucket, and unlock better tools in this small 3D backyard game." },
-      { property: "og:image", content: "/og-image.svg" },
+      { property: "og:image", content: "/og.jpg" },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:image", content: "/og-image.svg" },
+      { name: "twitter:image", content: "/og.jpg" },
       { name: "theme-color", content: "#8EC5EA" },
     ],
     links: [
